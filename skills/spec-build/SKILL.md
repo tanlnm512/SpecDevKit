@@ -375,6 +375,9 @@ execute → tick-commit → archive; push, PR, tag, and publish are
 `/spec-ship` and `/spec-release`, each on the user's yes; deploy
 stays a human/CI action.
 
+Model steps and reasoning effort for spawned payloads are defined in
+`references/model-steps.md`.
+
 ## Telemetry
 
 Local, content-free (counts and node names) under

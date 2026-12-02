@@ -121,6 +121,31 @@ class DigestSchemaParityTests(unittest.TestCase):
                                  f"{copy} diverged from the master")
 
 
+MODEL_STEPS_REF = "references/model-steps.md"
+ALL_SKILLS = ["spec-build", "spec-define", "spec-design", "spec-discover",
+              "spec-release", "spec-review", "spec-ship"]
+
+
+class ModelStepsParityTests(unittest.TestCase):
+    """references/model-steps.md ships byte-identically across all seven
+    skills (spec-design D-101)."""
+
+    def test_all_seven_skills_ship_model_steps_reference(self):
+        shipped = sorted(
+            p.parent.parent.name
+            for p in (REPO_ROOT / "skills").glob(f"*/{MODEL_STEPS_REF}"))
+        self.assertEqual(shipped, ALL_SKILLS)
+
+    def test_every_copy_is_byte_identical_to_the_master(self):
+        master = (REPO_ROOT / "skills" / "spec-design"
+                  / MODEL_STEPS_REF).read_bytes()
+        for skill in ALL_SKILLS:
+            with self.subTest(skill=skill):
+                copy = REPO_ROOT / "skills" / skill / MODEL_STEPS_REF
+                self.assertEqual(copy.read_bytes(), master,
+                                 f"{copy} diverged from the master")
+
+
 class DivergenceFixtureTests(unittest.TestCase):
     def test_mutated_replica_byte_fails_check_and_real_tree_is_green(self):
         tmp = Path(tempfile.mkdtemp(prefix="parity-test-"))

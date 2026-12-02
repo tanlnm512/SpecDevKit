@@ -187,4 +187,6 @@ and `gates/outward-actions.md` (what may ship, what may leave) ·
 `protocol/ship-protocol.md` (the integrator's shared rules) ·
 `templates/pr-body.md` (the PR body's shape) · `scripts/ship.py`
 (the state reader) · `evals/cases.md` (standing scenarios) ·
-`decisions/` (ADRs) · `observations/open-items.md` (known gaps).
+`decisions/` (ADRs) · `observations/open-items.md` (known gaps). Model
+steps and reasoning effort for spawned payloads are defined in
+`references/model-steps.md`.

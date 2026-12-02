@@ -332,7 +332,9 @@ ever spawned from here.
 
 `scripts/scaffold.sh` writes the skeleton from `templates/`;
 `scripts/index.py <spec-dir>` is the only writer of `specs/INDEX.md` —
-never hand-edit it. Details: `references/sizing.md`.
+never hand-edit it. Details: `references/sizing.md`. Model steps and
+reasoning effort for spawned payloads are defined in
+`references/model-steps.md`.
 
 ## Telemetry
 

@@ -328,4 +328,6 @@ are the standing live-eval scenarios with a seeded-bug answer key;
 template; `decisions/` holds the panel's ADRs, `diagrams/` the flow
 graph, `observations/open-items.md` the living open-items list;
 `scripts/skill-dir.sh` prints the active skill dir: the first installed
-copy across the harness roots, project roots before home.
+copy across the harness roots, project roots before home. Model steps
+and reasoning effort for spawned payloads are defined in
+`references/model-steps.md`.

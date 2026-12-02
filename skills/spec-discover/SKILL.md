@@ -230,7 +230,8 @@ prose.
 Stages 1, 3, 4 and 5 are ALWAYS the session's: a spawned job has no
 user-turn primitive, and a stop is not a question. A lens section or
 brief that fails to read degrades to its inline mission line,
-logged — never a skipped lens.
+logged — never a skipped lens. Model steps and reasoning effort for
+spawned payloads are defined in `references/model-steps.md`.
 
 ## Operator rules
 
