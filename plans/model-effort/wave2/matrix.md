@@ -49,7 +49,7 @@ Ladder: **economy** = the cheap-tier alias (today `sonnet` in a brief, omp `@smo
 - †R-10 spec-review / orchestrator (synthesis + merge recommendation): re-attributed - not a row of this unit; its work is now scored as `spec-review / quality (final assessment (risk, test gaps, residual risks, verdict, the merge | fix-first | human claim))` + `spec-review / orchestrator (presenting the merge recommendation (the stop ask))`
 - †R-10 spec-review / orchestrator (fix-round dispatch + re-verification): quality-first `standard / medium`; balanced `standard / medium`; cost-first `standard / low`
 - †R-12 spec-review / scout (preflight map): quality-first `economy / medium`; balanced `economy / medium`; cost-first `economy / low`
-- †R-11 spec-review / correctness (lens): quality-first `step-up / high`; balanced `standard / high`; cost-first `standard / high`
+- †R-11 †O-3 spec-review / correctness (lens): quality-first `step-up / high`; balanced `step-up / high`; cost-first `standard / high`; analyst: balanced `standard / high`
 - †R-11 spec-review / security (lens): quality-first `step-up / high`; balanced `step-up / high`; cost-first `standard / high`
 - †C-2 spec-review / quality (lens): quality-first `standard / high`; balanced `standard / medium`; cost-first `— (none offered)`
 - †R-13 spec-review / confirmer (independent confirmation of one kept finding): quality-first `standard / high`; balanced `standard / medium`; cost-first `— (none offered)`
@@ -65,8 +65,15 @@ Ladder: **economy** = the cheap-tier alias (today `sonnet` in a brief, omp `@smo
 - †C-2 spec-review / quality (final assessment (risk, test gaps, residual risks, verdict, the merge | fix-first | human claim)): quality-first `step-up / high`; balanced `standard / high`; cost-first `standard / medium`
 - †R-10 spec-review / orchestrator (presenting the merge recommendation (the stop ask)): quality-first `standard / low`; balanced `standard / low`; cost-first `standard / low`
 - †R-7 spec-build / orchestrator (Mode: fast — inline implementation (the session implements each payload itself)): quality-first `standard / high`; balanced `standard / high`; cost-first `— (none offered)`
+- †cg-1 spec-review / correctness (fast-mode `general` review (one combined lens; inline confirmation)): quality-first `step-up / high`; balanced `step-up / high`; cost-first `standard / high`
+- †cg-2 spec-review / correctness (fresh-eyes fix review (ask `fix-review`; seated on a read-only lens type — no brief of its own)): quality-first `step-up / high`; balanced `standard / high`; cost-first `standard / high`
+- †cg-3 spec-review / quality (fix-loop final assessment (ask `loop-final` → `report --kind fix`)): quality-first `step-up / high`; balanced `standard / high`; cost-first `standard / medium`
+- †cg-4 spec-build / correctness (light-form review — spec-review-correctness brief spawned directly on the diff (no brief shipped in this package)): quality-first `step-up / high`; balanced `standard / high`; cost-first `standard / high`
+- †cg-5 spec-build / security (light-form review — spec-review-security brief spawned directly on the diff (no brief shipped in this package)): quality-first `step-up / high`; balanced `step-up / high`; cost-first `standard / high`
+- †cg-6 spec-build / quality (light-form review — spec-review-quality brief spawned directly on the diff (no brief shipped in this package)): quality-first `standard / high`; balanced `standard / medium`; cost-first `standard / medium`
+- †cg-7 spec-discover / researcher (evidence pack (GitHub + web grounding) — no brief, no model line, no tools report, never a lens seat): quality-first `standard / medium`; balanced `standard / medium`; cost-first `economy / medium`
 
-## spec-discover (9 rows: 9 shown, 0 riding a parent spawn, non-existent or re-attributed)
+## spec-discover (10 rows: 10 shown, 0 riding a parent spawn, non-existent or re-attributed)
 
 | unit | lens/step | reasoning | blast | downstream check | today | quality-first | balanced | cost-first | confidence |
 |---|---|---|---|---|---|---|---|---|---|
@@ -79,6 +86,7 @@ Ladder: **economy** = the cheap-tier alias (today `sonnet` in a brief, omp `@smo
 | panelist | visionary | high | low | both | standard / — | standard / high | standard / high †R-8 | — (economy barred by heuristic 2) | medium |
 | panelist | cynic | high | medium | both | standard / — | standard / high | standard / high †C-5 †R-8 | — (economy barred by heuristic 2) | medium |
 | panelist | minimalist | high | low | both | standard / — | standard / high | standard / high †R-8 | — (economy barred by heuristic 2) | medium |
+| researcher | evidence pack (GitHub + web grounding) — no brief, no model line, no tools report, never a lens seat | medium | medium | human-gate | standard / — (no brief, no `effort:` line) | standard / medium | standard / medium †cg-7 | economy / medium | medium |
 
 ## spec-define (7 rows: 7 shown, 0 riding a parent spawn, non-existent or re-attributed)
 
@@ -118,7 +126,7 @@ _Riding a parent spawn, non-existent, or re-attributed (kept for the record):_
 - orchestrator / fast-mode inline execute (boundary: spec-build span): no such unit (raw: n/a — score under spec-build's developer units)
 - analyst / survey lens (retired by spec-design D-063): no such unit (raw: n/a — retired by D-063)
 
-## spec-build (16 rows: 13 shown, 3 riding a parent spawn, non-existent or re-attributed)
+## spec-build (19 rows: 16 shown, 3 riding a parent spawn, non-existent or re-attributed)
 
 | unit | lens/step | reasoning | blast | downstream check | today | quality-first | balanced | cost-first | confidence |
 |---|---|---|---|---|---|---|---|---|---|
@@ -135,6 +143,9 @@ _Riding a parent spawn, non-existent, or re-attributed (kept for the record):_
 | developer | round 4 (the model step) | high | high | both | economy + the round-4 `Model:` line / — | step-up / high | **step-up / high** †R-6 | step-up / high | high |
 | auditor | implementation-diff review (delivery pass) | high | high | human-gate | standard / — | step-up / high | **step-up / high** †C-2 †C-5 †C-9 | standard / high | high |
 | orchestrator | Mode: fast — inline implementation (the session implements each payload itself) | medium | high | mechanical | standard / — | standard / high | standard / high †R-7 | — (none offered) | medium |
+| correctness | light-form review — spec-review-correctness brief spawned directly on the diff (no brief shipped in this package) | high | high | human-gate | standard / — (no `effort:` line on the brief) | step-up / high | standard / high †cg-4 | standard / high | low |
+| security | light-form review — spec-review-security brief spawned directly on the diff (no brief shipped in this package) | high | high | human-gate | standard / — (no `effort:` line on the brief) | step-up / high | step-up / high †cg-5 | standard / high | low |
+| quality | light-form review — spec-review-quality brief spawned directly on the diff (no brief shipped in this package) | medium-high | medium | both | standard / — (no `effort:` line on the brief) | standard / high | standard / medium †cg-6 | standard / medium | low |
 
 _Riding a parent spawn, non-existent, or re-attributed (kept for the record):_
 
@@ -142,7 +153,7 @@ _Riding a parent spawn, non-existent, or re-attributed (kept for the record):_
 - developer / blocked / typed-deviation reporting (in-spawn step): rides the spawn; alone it would take standard / medium (raw: n/a (inseparable; rides the spawn's step) - alone, standard)
 - auditor / converge mode: no such unit (raw: n/a (no spawn))
 
-## spec-review (16 rows: 14 shown, 2 riding a parent spawn, non-existent or re-attributed)
+## spec-review (19 rows: 17 shown, 2 riding a parent spawn, non-existent or re-attributed)
 
 | unit | lens/step | reasoning | blast | downstream check | today | quality-first | balanced | cost-first | confidence |
 |---|---|---|---|---|---|---|---|---|---|
@@ -150,7 +161,7 @@ _Riding a parent spawn, non-existent, or re-attributed (kept for the record):_
 | orchestrator | stage dispatch, handshakes, checkpointing, telemetry | low | low | mechanical | standard / — | standard / low | standard / low †R-10 | — (none offered) | high |
 | orchestrator | fix-round dispatch + re-verification | low-medium | medium | mechanical | standard / — | standard / medium | standard / medium †R-10 | standard / low | high |
 | scout | preflight map | medium | low-medium | none | standard / — | economy / medium | economy / medium †R-12 | economy / low | medium |
-| correctness | lens | high | high | confirm-stage (keeps); a miss is silent | standard / — | step-up / high | standard / high †R-11 | standard / high | medium (raw: medium-high) |
+| correctness | lens | high | high | confirm-stage (keeps); a miss is silent | standard / — | step-up / high | step-up / high †R-11 †O-3 | standard / high | medium (raw: medium-high) |
 | security | lens | high | high | confirm-stage (keeps); a miss is silent | standard / — | step-up / high | step-up / high †R-11 | standard / high | medium |
 | quality | lens | medium-high | medium | triage + confirm-stage | standard / — | standard / high | standard / medium †C-2 | — (none offered) | medium (raw: medium-high) |
 | confirmer | independent confirmation of one kept finding | medium-high | high | human-gate | standard / — | standard / high | standard / medium †R-13 | — (none offered) | medium (raw: medium-high) |
@@ -160,6 +171,9 @@ _Riding a parent spawn, non-existent, or re-attributed (kept for the record):_
 | quality | crosslens (dedupe-only) | medium-high | medium | confirm-stage (keeps only; drops are final) | standard / — | standard / medium | standard / medium †C-2 | standard / medium | medium (raw: medium-high) |
 | quality | final assessment (risk, test gaps, residual risks, verdict, the merge \| fix-first \| human claim) | high | high | both | standard / — | step-up / high | standard / high †C-2 | standard / medium | medium (raw: medium-high) |
 | orchestrator | presenting the merge recommendation (the stop ask) | — (not separately scored; R-10 derives class 1 of the C-3 ladder) | low | both | standard / — | standard / low | standard / low †R-10 | standard / low | — (derived by ruling R-10 from the C-3 ladder; no analyst score) |
+| correctness | fast-mode `general` review (one combined lens; inline confirmation) | high | high | both | standard / — (no `effort:` line on any spec-review brief) | step-up / high | step-up / high †cg-1 | standard / high | medium |
+| correctness | fresh-eyes fix review (ask `fix-review`; seated on a read-only lens type — no brief of its own) | high | high | both | standard / — (no `effort:` line on any spec-review brief) | step-up / high | standard / high †cg-2 | standard / high | medium |
+| quality | fix-loop final assessment (ask `loop-final` → `report --kind fix`) | high | high | both | standard / — (no `effort:` line on any spec-review brief) | step-up / high | standard / high †cg-3 | standard / medium | medium |
 
 _Riding a parent spawn, non-existent, or re-attributed (kept for the record):_
 
