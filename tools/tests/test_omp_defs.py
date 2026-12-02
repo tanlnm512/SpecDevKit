@@ -4,7 +4,7 @@ generator. Run via tools/tests/run.sh (needs Python >= 3.10).
 omp-defs.py derives everything (tools/model/thinking-level) by parsing
 each source role's own Claude-style frontmatter directly — there is no
 per-role table in the tool to test in isolation, so these tests exercise
-it against every skill's real shipped agents/*.md (all 15 distinct
+it against every skill's real shipped agents/*.md (all 16 distinct
 archetype briefs, staged into one skill dir), the same files
 tools/sync.sh feeds it. The generator has no skill-specific branch;
 test_second_skill_needs_no_new_code proves that on a synthetic skill.
@@ -132,7 +132,7 @@ class ModelTierTests(unittest.TestCase):
         """Economy roles carry `model: sonnet`; step-up roles carry
         `model-step: step-up` beside `model: inherit`; every other
         shipped role inherits standard (spec-design D-100)."""
-        self.assertEqual(len(_ROLE_FIELDS), 15)
+        self.assertEqual(len(_ROLE_FIELDS), 16)
         tiered = {n for n, f in _ROLE_FIELDS.items()
                   if f.get("model") and f["model"] != "inherit"}
         self.assertEqual(tiered, {"spec-review-scout"})
@@ -162,9 +162,9 @@ class ModelTierTests(unittest.TestCase):
 
     def test_non_tiered_roles_have_no_model_line(self):
         for name in ("analyst", "developer", "architect", "tester",
-                     "panelist", "integrator", "spec-review-quality",
-                     "spec-review-fixer", "spec-review-confirmer",
-                     "spec-review-verifier"):
+                     "panelist", "researcher", "integrator",
+                     "spec-review-quality", "spec-review-fixer",
+                     "spec-review-confirmer", "spec-review-verifier"):
             with self.subTest(role=name):
                 self.assertFalse(
                     any(l.startswith("model:") for l in fm_lines(name)), name)
@@ -173,6 +173,7 @@ class ModelTierTests(unittest.TestCase):
         """`thinking-level:` follows each brief's own `effort:` line —
         never the model step (`@smol`, inherit, or `@slow`)."""
         expected_effort = {
+            "researcher": "medium",
             "spec-review-scout": "medium",
         }
         for path in sorted((SKILL / "agents").glob("*.md")):
@@ -384,6 +385,7 @@ class ToolMappingTests(unittest.TestCase):
             "tester": "read, grep, glob, bash, write, edit",
             "developer": "read, grep, glob, bash, write, edit",
             "auditor": "read, grep, glob",
+            "researcher": "read, grep, glob, web_search",
         }
         for name, want in expected.items():
             tools_line = next(l for l in fm_lines(name) if l.startswith("tools:"))

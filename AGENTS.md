@@ -49,10 +49,11 @@ dialects, manifests) is generated under `tools/` (C-03).
 - **Agent briefs live in `skills/<skill>/agents/`** (roles only — the
   lens/protocol prose they point at lives in `protocol/`, D-049) — root
   `agents/` copies are generated views. Each skill ships only the archetypes its
-  span spawns (intent: analyst · shape: analyst, architect, tester, auditor ·
-  execute: developer, auditor, correctness, security, quality · review: scout,
-  correctness, security, quality, fixer, confirmer, verifier · ship: integrator
-  · release: release-manager); a brief shipped twice stays
+  span spawns (discover: panelist, researcher · intent: analyst · shape:
+  analyst, architect, tester, auditor · execute: developer, auditor,
+  correctness, security, quality · review: scout, correctness, security,
+  quality, fixer, confirmer, verifier · ship: integrator · release:
+  release-manager); a brief shipped twice stays
   byte-identical (`tools/tests/test_parity.py`). The per-harness
   workflow dialects are retired (D-035/D-016): the shared review oracle
   (`scripts/review_orchestrator.py`, D-014) and `graph.py --run` are

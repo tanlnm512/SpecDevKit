@@ -4,7 +4,7 @@ Run via tools/tests/run.sh (needs Python >= 3.10).
 Same philosophy as test_omp_defs.py: the generator derives everything
 by parsing each source role's own Claude-style frontmatter — no
 per-role table to test in isolation — so these exercise it against
-every skill's real shipped agents/*.md (all 15 distinct archetype
+every skill's real shipped agents/*.md (all 16 distinct archetype
 briefs, staged into one skill dir), plus a synthetic scratch skill
 for staging and no-deletion behavior sync.sh can't safely practice on
 the live shared roots.
@@ -207,7 +207,7 @@ class OpencodeDefsTests(unittest.TestCase):
         # no step renders a model line, and neither grammar line is a key
         with tempfile.TemporaryDirectory() as tmp:
             out = self.gen(Path(tmp))
-            self.assertEqual(len(source_roles()), 15)
+            self.assertEqual(len(source_roles()), 16)
             for src in source_roles():
                 fm = FM.match((out / src.name).read_text()).group(1)
                 self.assertNotIn("model:", fm, src.name)
@@ -279,7 +279,7 @@ class DroidDefsTests(unittest.TestCase):
     def test_names_valid_and_model_inherits(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = self.gen(Path(tmp))
-            self.assertEqual(len(source_roles()), 15)
+            self.assertEqual(len(source_roles()), 16)
             for src in source_roles():
                 p = out / src.name
                 fm = FM.match(p.read_text()).group(1)

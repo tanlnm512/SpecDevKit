@@ -94,8 +94,10 @@ the external grounding: prior art and competing tools on GitHub
 sources. Format: one finding per line, at most 8 lines,
 `<finding> — <url> (accessed <YYYY-MM-DD>)`; budget about ten
 searches or fetches. A neutral researcher subagent gathers it where
-the harness can spawn one, the session itself otherwise — never a
-lens seat. For an internal or confidential idea, skip the web
+the harness can spawn one — the `spec-researcher` type where
+registered, otherwise a generic spawn leading with the
+`agents/researcher.md` body (frontmatter stripped, byte-verbatim) —
+the session itself otherwise; never a lens seat. For an internal or confidential idea, skip the web
 research and say so in the pack ("no external search run —
 internal idea"). A failed gather is named as such; the lenses then
 treat every external claim as an assumption.

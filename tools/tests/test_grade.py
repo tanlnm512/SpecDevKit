@@ -222,7 +222,7 @@ class RepoSmokeTests(unittest.TestCase):
                      "skill:spec-release", "agent:integrator",
                      "agent:release-manager",
                      "agent:analyst", "agent:spec-review-correctness",
-                     "agent:panelist"):
+                     "agent:panelist", "agent:researcher"):
             self.assertIn(unit, self.report)
 
     def test_report_discloses_skipped_checks_and_judgment_worksheet(self):

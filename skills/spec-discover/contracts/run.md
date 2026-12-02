@@ -45,9 +45,13 @@ then the same inputs.
    maintenance state) and 2–4 authoritative web sources. Format:
    one finding per line, at most 8 lines,
    `<finding> — <url> (accessed <YYYY-MM-DD>)`; budget about ten
-   searches or fetches. The session gathers it — a neutral
-   researcher subagent where the harness can spawn one, itself
-   otherwise, never a lens seat. For an internal or confidential
+   searches or fetches. A neutral researcher subagent gathers it where
+   the harness can spawn one — the `spec-researcher` type where
+   registered, otherwise a generic spawn leading with the
+   `agents/researcher.md` body (frontmatter stripped, byte-verbatim),
+   opening with `- Model step: standard` and
+   `- Reasoning effort: medium` (matching `agents/researcher.md`,
+   D-015) — the session itself otherwise; never a lens seat. For an internal or confidential
    idea the web research is skipped and the pack says so. A failed
    gather is logged and the payload says so — the lenses then treat
    every external claim as an assumption and never invent a source.

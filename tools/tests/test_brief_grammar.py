@@ -311,7 +311,7 @@ class FrontmatterReaderTests(unittest.TestCase):
                             if k in brief_grammar.KEYS})
 
     def test_every_shipped_brief_is_within_the_grammar(self):
-        self.assertEqual(len(shipped_briefs()), 20)
+        self.assertEqual(len(shipped_briefs()), 21)
         for path in shipped_briefs():
             with self.subTest(brief=str(path.relative_to(REPO_ROOT))):
                 fields = brief_grammar.read(path.read_text())
