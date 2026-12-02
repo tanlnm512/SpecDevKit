@@ -2316,6 +2316,42 @@ ASK_RENDERERS = {
     "verify": _verify_ask, "fix-review": _fix_review_ask, "loop-final": _loop_final_ask,
 }
 
+# Quality-first model-step and reasoning-effort assignment per ask kind and,
+# for `review` / `review-project`, per `ctx["lens"]["label"]` (D-032). Every
+# rendered ask carries the universal pair on lines 2-3, right below TOOLS_ASK.
+ASK_STEPS = {
+    "scout": ("economy", "medium"),
+    "review": ("standard", "high"),
+    "review-project": ("standard", "high"),
+    "triage": ("step-up", "high"),
+    "triage-project": ("step-up", "high"),
+    "cross-lens": ("standard", "medium"),
+    "confirm": ("standard", "high"),
+    "confirm-project": ("standard", "high"),
+    "final": ("step-up", "high"),
+    "final-project": ("step-up", "high"),
+    "fixer": ("standard", "high"),
+    "verify": ("standard", "high"),
+    "fix-review": ("step-up", "high"),
+    "loop-final": ("step-up", "high"),
+}
+
+REVIEW_LENS_STEPS = {
+    "correctness": ("step-up", "high"),
+    "security": ("step-up", "high"),
+    "quality": ("standard", "high"),
+    "general": ("step-up", "high"),
+}
+
+
+def _ask_step_effort(kind, ctx):
+    if kind in ("review", "review-project"):
+        lens = ctx.get("lens") if isinstance(ctx, dict) else None
+        label = lens.get("label") if isinstance(lens, dict) else None
+        if label in REVIEW_LENS_STEPS:
+            return REVIEW_LENS_STEPS[label]
+    return ASK_STEPS[kind]
+
 
 def cmd_systems(_a):
     try:
@@ -2331,9 +2367,14 @@ def _render_ask(kind, ctx):
     if renderer is None:
         raise ValueError(f"unknown ask kind: {kind}")
     try:
-        return TOOLS_ASK + renderer(ctx)
+        body = renderer(ctx)
     except NoRunFolder:
         raise NoRunFolder(kind) from None
+    step, effort = _ask_step_effort(kind, ctx)
+    return (TOOLS_ASK
+            + f"- Model step: {step}\n"
+            + f"- Reasoning effort: {effort}\n"
+            + body)
 
 
 def cmd_ask(a):
