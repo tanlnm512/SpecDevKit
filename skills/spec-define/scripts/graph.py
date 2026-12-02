@@ -222,6 +222,12 @@ Modes:
                  wave whole; minutes are never foreseen or cut.
                  Tokens are not budgeted: no harness reports them to
                  the kit.
+  --wave-width N with --run: payloads to spawn per harness message for
+                 the emitted wave (default 5, specstate.WAVE_WIDTH; 0
+                 lifts the bound; spec-design D-102, spec-build D-077).
+                 The wave itself, its claim and the run budgets are
+                 unchanged — only the print runner's emit line states
+                 the active width and message count.
 
 Mechanical probes: the tech node runs `check.py <spec-dir> --code-state-only`
 and the verify node runs `check.py <spec-dir>` — skill-owned contract
@@ -238,7 +244,8 @@ Usage: graph.py <spec-dir> [--repo <path>] [--state-json] [--mermaid]
                 [--emit-spawns] [--repair <node>] [--native-agents]
                 [--run [--runner '<template>'] [--dry-run] [--max-waves N]
                 [--parallel N] [--harness <name>]
-                [--budget-spawns N] [--budget-minutes N]]
+                [--budget-spawns N] [--budget-minutes N]
+                [--wave-width N]]
                 [--span intent|shape|execute|full] [--isolate worktree]
 Exit:  0 = report produced (any workflow state) · 1 = unreadable spec-dir,
        or a phase span stopped red/held (verify RED, blocked nodes) ·
@@ -2431,7 +2438,8 @@ def run_loop(spec_dir: Path, repo_override: str | None, runner: str,
              harness: str = specstate.UNKNOWN_HARNESS,
              isolate: bool = False,
              budget_spawns: int = specstate.BUDGET_SPAWNS,
-             budget_minutes: int = specstate.BUDGET_MINUTES) -> int:
+             budget_minutes: int = specstate.BUDGET_MINUTES,
+             wave_width: int = specstate.WAVE_WIDTH) -> int:
     """The auto-trigger loop (architecture §4.5): pause at every judgment
     node, run the mechanical verify directly, emit payloads for the ready
     agent wave, invoke the runner per payload — the first runner that exits
@@ -2486,7 +2494,7 @@ def run_loop(spec_dir: Path, repo_override: str | None, runner: str,
     rc, reason, gate = _run_loop(
         spec_dir, repo_override, runner, dry_run, max_waves, wave_dir,
         span, native, run_id, parallel, harness, isolate,
-        budget_spawns, budget_minutes)
+        budget_spawns, budget_minutes, wave_width)
     specstate.ledger_event(spec_dir, specstate.ledger_row(
         SKILL_NAME, "run_end", run=run_id, node=gate, harness=harness,
         outcome=reason))
@@ -2498,7 +2506,9 @@ def _run_loop(spec_dir: Path, repo_override: str | None, runner: str,
               wave_dir: str | None, span: str, native: bool,
               run_id: str | None, parallel: int, harness: str,
               isolate: bool, budget_spawns: int,
-              budget_minutes: int) -> tuple[int, str, str | None]:
+              budget_minutes: int,
+              wave_width: int = specstate.WAVE_WIDTH
+              ) -> tuple[int, str, str | None]:
     """The loop behind run_loop: its exit code, the stop reason the
     `run_end` row carries, and the gate it paused at (None elsewhere)."""
     waves_done = 0
@@ -2660,8 +2670,14 @@ def _run_loop(spec_dir: Path, repo_override: str | None, runner: str,
             how = ("as the agent type beside each role" if native else
                    "agent type beside each role — these embed the brief: "
                    "add --native-agents before spawning as that type")
-            print("wave emitted — spawn these payloads in one message "
-                  f"({how}), then re-run")
+            if wave_width > 0:
+                msgs = (len(written) + wave_width - 1) // wave_width
+                print(f"wave emitted — spawn these payloads at most "
+                      f"{wave_width} per message ({msgs} message(s); {how}), "
+                      "then re-run after the last message")
+            else:
+                print("wave emitted — spawn these payloads in one message "
+                      f"(1 message, width unbounded; {how}), then re-run")
         if max_waves is not None and waves_done >= max_waves:
             print(f"stopping: --max-waves {max_waves} bound reached "
                   f"({waves_done} wave(s) run)")
@@ -3456,6 +3472,11 @@ def _main(argv: list[str] | None = None) -> int:
                         "claim a run may run before it parks AWAITING "
                         "HUMAN — this run's count alone, never the spec's "
                         "(default 120; 0 lifts the budget; spec-build D-059)")
+    p.add_argument("--wave-width", type=int, default=None, metavar="N",
+                   help="with --run: payloads to spawn per harness message "
+                        "for the emitted wave — the wave itself, its claim "
+                        "and budgets stay unchanged (default 5; 0 lifts the "
+                        "bound; spec-design D-102, spec-build D-077)")
     args = p.parse_args(argv)
 
     if args.explain is not None and args.explain not in NODES:
@@ -3503,6 +3524,12 @@ def _main(argv: list[str] | None = None) -> int:
     if args.budget_spawns < 0 or args.budget_minutes < 0:
         p.error("--budget-spawns/--budget-minutes must be >= 0 "
                 "(0 lifts the budget)")
+    if args.wave_width is not None and not args.run:
+        p.error("--wave-width requires --run")
+    wave_width = (specstate.WAVE_WIDTH if args.wave_width is None
+                  else args.wave_width)
+    if wave_width < 0:
+        p.error("--wave-width must be >= 0 (0 lifts the bound)")
 
     span = args.span or "full"
 
@@ -3549,7 +3576,8 @@ def _main(argv: list[str] | None = None) -> int:
                         harness=args.harness or specstate.UNKNOWN_HARNESS,
                         isolate=bool(args.isolate),
                         budget_spawns=args.budget_spawns,
-                        budget_minutes=args.budget_minutes)
+                        budget_minutes=args.budget_minutes,
+                        wave_width=wave_width)
 
     state = compute_state(spec_dir, args.repo, args.run_id)
 

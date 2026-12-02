@@ -1816,6 +1816,8 @@ class Exec007MaxWavesTests(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(r.stdout.count("== wave"), 1)
         self.assertIn("wave emitted — spawn these payloads", r.stdout)
+        self.assertIn("at most 5 per message (1 message(s);", r.stdout)
+        self.assertIn("then re-run after the last message", r.stdout)
         self.assertNotIn("no doc-state change", r.stdout)
         self.assertIn("(role: tech, node: tech) — agent type "
                       "spec-architect", r.stdout)
@@ -3721,6 +3723,64 @@ class PayloadModelStepEffortTests(unittest.TestCase):
             "inherit", "medium")
         self.assertEqual(
             out, "run --model inherit --effort medium --role tech /tmp/p.md")
+
+
+class WaveWidthTests(unittest.TestCase):
+    """WAVE_WIDTH and --wave-width N (spec-design D-102, spec-build D-077):
+    the wave is emitted whole; the emit line names the active width and the
+    message count, 0 lifts the bound, and invalid flag usage is refused."""
+
+    def setUp(self):
+        self._tmp = Path(tempfile.mkdtemp(prefix="wave-width-"))
+        self.addCleanup(shutil.rmtree, self._tmp, ignore_errors=True)
+        self.spec_dir = grounding_fixture(self._tmp)
+
+    def test_default_wave_width_constant_is_five(self):
+        self.assertEqual(graph.specstate.WAVE_WIDTH, 5)
+
+    def test_emit_line_states_default_width_and_message_count(self):
+        r = run_cli(self.spec_dir, "--run")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn(
+            "wave emitted — spawn these payloads at most 5 per message "
+            "(1 message(s);", r.stdout)
+        self.assertIn("then re-run after the last message", r.stdout)
+
+    def test_custom_wave_width_chunks_message_count_without_shrinking_wave(
+            self):
+        # grounding_fixture emits 2 payloads (tech, qa); width 1 -> 2 messages,
+        # while both payloads are still written in the same wave
+        r = run_cli(self.spec_dir, "--run", "--wave-width", "1")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn(
+            "wave emitted — spawn these payloads at most 1 per message "
+            "(2 message(s);", r.stdout)
+        self.assertIn("then re-run after the last message", r.stdout)
+        wave_files = sorted((self.spec_dir / "spawns" / "wave-1").glob("*.md"))
+        self.assertEqual([p.name for p in wave_files], ["qa.md", "tech.md"])
+
+    def test_wave_width_zero_lifts_the_bound(self):
+        r = run_cli(self.spec_dir, "--run", "--wave-width", "0")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn(
+            "wave emitted — spawn these payloads in one message "
+            "(1 message, width unbounded;", r.stdout)
+        self.assertNotIn("at most 0 per message", r.stdout)
+
+    def test_wave_width_refused_without_run_or_below_zero(self):
+        for args in (
+            ["--wave-width", "3"],
+            ["--wave-width", "5"],
+            ["--emit-spawns", "--wave-width", "3"],
+        ):
+            with self.subTest(args=args):
+                r = run_cli(self.spec_dir, *args)
+                self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+                self.assertIn("--wave-width requires --run", r.stderr)
+
+        r = run_cli(self.spec_dir, "--run", "--wave-width", "-1")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("--wave-width must be >= 0", r.stderr)
 
 
 if __name__ == "__main__":

@@ -90,10 +90,11 @@ model step; a template without `{model}` stops `AWAITING ORCHESTRATOR`
 before that round is claimed. Two run budgets bound it
 — 30 spawns and 120 minutes by default; spawns count per run and per
 spec, minutes per run, with `--budget-spawns N` and `--budget-minutes
-N` to raise, lower or lift one with `0` — and a spent one parks
-`AWAITING HUMAN: run budget — <what> used <n> of <n>` before the wave
-(`mark.py claim` refuses on the same line); so does a wave whose
-claims would spend past one, before it is written. Anything else — a
+N` to raise, lower or lift one with `0` — and one width bound — at
+most 5 payloads per spawn message (`--wave-width N`, `0` for none). A
+spent budget parks `AWAITING HUMAN: run budget — <what> used <n> of
+<n>` before the wave (`mark.py claim` refuses on the same line); so
+does a wave whose claims would spend past one, before it is written. Anything else — a
 blocked or missing digest, red proofs, a failed runner — leaves the
 tasks CLAIMED and stops `AWAITING ORCHESTRATOR: execute` for you to
 settle.
@@ -154,8 +155,10 @@ rest of the wave and drops that task. Per round:
 1. Run the `mark.py claim --wave` line the emit prints — it claims
    exactly the emitted payloads' tasks (`(in-progress)` + claim stamp)
    or refuses a wave the frontier has outgrown.
-2. Spawn exactly the emitted payloads in ONE message — one developer
-   each; deferred and chained tasks come up on a later emit.
+2. Spawn the emitted payloads **at most 5 per message** (default; the
+   emit line says how many messages) — one developer each — and start
+   the next message as one lands. Deferred and chained tasks come up on
+   a later emit.
    **`Mode: fast`** (tiny only): spawn nothing — implement
    each payload yourself in task-id order, following its developer
    brief (digest file included); steps 3–4 are unchanged.

@@ -1,7 +1,7 @@
 # Execute edge cases — canonical contract
 
 The execute edge cases of a spec-build run, read on demand: the
-task-marker table, the fix cap's adjudication and resume. SKILL.md
+task-marker table, wave width, the fix cap's adjudication and resume. SKILL.md
 keeps the entry gate, the happy path and the pointer to this file; this
 file arbitrates — read the section you have reached, in full. How a fix
 round opens and how round 4's `Model:` line is honored stay in SKILL.md
@@ -45,6 +45,19 @@ At `Tier: tiny` the task list sits inside the frozen spec.md: the
 markers above — their round sub-lines included — move freely, but
 dropping, adding, or rewording a task breaks the freeze — route it
 to `/spec-design` for re-approval.
+
+## Wave width
+
+A wave is claimed whole and spawned in messages of at most
+`WAVE_WIDTH` payloads (`5` by default; `graph.py --run --wave-width N`
+sets it per run, `0` lifts the bound; D-077, spec-design D-102). The
+emit line prints the active width and the number of messages; re-run
+`graph.py` only after the last message of the wave has landed (a
+mid-wave `mark.py land` still releases chained dependants for the next
+emit). The wave's claim and run budgets are unchanged — a wave is
+still claimed or refused whole. A task released for a spawn that did
+not answer is re-spawned in the next message of the same wave, never a
+new wave.
 
 ## Fix rounds — adjudicating the cap
 

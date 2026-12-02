@@ -901,6 +901,7 @@ def ledger_event(spec_dir: Path | str, *rows: dict) -> bool:
 
 BUDGET_SPAWNS = 30
 BUDGET_MINUTES = 120
+WAVE_WIDTH = 5  # payloads per spawn message (spec-design D-102, spec-build D-077); 0 lifts
 BUDGET_STOP = "AWAITING HUMAN: run budget — "
 BUDGET_STOP_TAIL = (
     "   why it matters (medium): the budget is the ceiling an "
