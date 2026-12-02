@@ -232,7 +232,10 @@ the evidence file, so:
    the same note: its one exception to "never touch specs/".
 
 Four rounds spawn, the fifth failure stops. Rounds 1–3 run on the
-brief's model. A task failing on the same command in consecutive
+brief's model — rounds 2–3 keep round 1's step whether the developer is
+continued or re-spawned fresh: a re-spawn takes the brief's own
+`model:` line, never a step-up and never a step-down; the step-up is
+round 4's alone. A task failing on the same command in consecutive
 rounds is the earlier signal — its line prints `[watch: same failing
 command …]` from the second one, and the third prints
 `same-signature:` from `mark.py fail` — and the same-signature rule

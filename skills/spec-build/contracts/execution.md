@@ -91,6 +91,13 @@ adjudicate; don't spend round 4's model step on it. At the cap
 this evidence is the recommendation rule above: the ask names
 **load-bearing**, re-plan.
 
+**The step is the round's, not the spawn's (D-080)**: rounds 2–3 keep
+round 1's model step — the brief's `model:` line — whether the
+developer is continued or re-spawned fresh, never a step-up and never a
+step-down. A session that re-spawns rounds 2–3 on a step-up has spent
+round 4's escalation early — say so in the run output, and round 4
+still goes one model step above the brief.
+
 ## Resume (a session killed mid-run)
 
 The command is the one in SKILL.md § The run.
