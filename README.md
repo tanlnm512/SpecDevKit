@@ -319,9 +319,13 @@ that copies out:
   `tools/omp-defs.py` (omp skips `~/.claude/agents`, and its tool
   registry is lowercase, so the Claude frontmatter can't be copied as-is
   — the generator derives omp's `tools:`/`model:`/`thinking-level:` by
-  parsing each role's own Claude-side `tools:`/`model:`/`effort:`
-  directly; no per-role table to maintain when a new skill's roles use
-  the same frontmatter shape). zcode currently gets no agent-def install
+  parsing each role's own Claude-side
+  `tools:`/`model:`/`model-step:`/`effort:` through the shared
+  allow-list (`tools/brief_grammar.py`: `inherit` → omitted, `sonnet` →
+  `"@smol"`, `model-step: step-up` → `"@slow"`, `effort:
+  low|medium|high` → `thinking-level: <same>`, refusing any off-grammar
+  token before any write; no per-role table to maintain when a new
+  skill's roles use the same frontmatter shape). zcode currently gets no agent-def install
   step: SKILL.md documents it as having no user-installable agent types,
   so its roles run through the harness-neutral fallback spawn instead
   (frontmatter-stripped brief body + `protocol/shared-protocol.md` verbatim +
@@ -329,13 +333,18 @@ that copies out:
   skill) skips this step entirely.
 - **Optional-harness agent defs** — where `~/.config/opencode/`,
   `~/.factory/`, or `~/.config/kilo/` exists, `tools/agent-defs.py`
-  regenerates the same roles as opencode subagents (a permission map
-  derived from each brief's own `tools:`), as Factory droids (Task-tool
-  `subagent_type` targets; `model: inherit` always — model steps ride
-  the Task `complexity` argument, not the def), and as Kilo subagents
-  (`mode: subagent` + the same derived permission map, `task` always
-  denied — Kilo agents take no `tools:` frontmatter of their own).
-  Absent homes are skipped loudly, never created.
+  regenerates the same roles through the same brief allow-list
+  (`tools/brief_grammar.py`, refusing off-grammar tokens) as opencode
+  subagents (a permission map derived from each brief's own `tools:`,
+  `model`/`model-step`/`effort` omitted), as Factory droids (Task-tool
+  `subagent_type` targets; `model: inherit` always, `model-step:` and
+  `effort:` omitted because `reasoningEffort` is ignored under
+  `inherit` — model steps and reasoning effort ride the Task
+  `complexity` argument instead; see `references/model-steps.md`), and
+  as Kilo subagents (`mode: subagent` + the same derived permission
+  map, `task` always denied, unknown keys never forwarded — Kilo agents
+  take no `tools:` frontmatter of their own). Absent homes are skipped
+  loudly, never created.
 - **Approval guard (recommended, never registered)** — the same run
   installs a generated PreToolUse guard: `spec-kit-guard.py` and
   `REGISTER.md` under `~/.claude/spec-dev-kit/` and
@@ -509,12 +518,15 @@ walking `skills/*/`, never by a hardcoded name:
    `description`) is what every harness's skill loader reads. This alone
    is enough for a pure-instruction skill.
 2. `skills/<name>/agents/*.md` — optional. Ship one file per spawnable
-   role: Claude-style frontmatter (`name`, `description`, `model`,
-   `tools`, optionally `effort`, `disallowedTools`) with the full brief
-   as the body — `tools/omp-defs.py` derives the omp-side def from this
-   directly at sync time, and `tools/agent-defs.py` derives the
-   opencode/droid/kilo defs and the agy persona copy from the same
-   frontmatter.
+   role: Claude-style frontmatter (`name`, `description`, `model:
+   inherit | sonnet`, optional `model-step: step-up` beside `model:
+   inherit`, `effort: low | medium | high`, `tools`, optionally
+   `disallowedTools`) with the full brief as the body —
+   `tools/brief_grammar.py` holds the exact, case-sensitive allow-list
+   for `model`, `model-step`, and `effort` (spec-design D-097);
+   `tools/omp-defs.py` and `tools/agent-defs.py` refuse off-grammar
+   tokens before any write and derive the omp/opencode/droid/kilo defs
+   and the agy persona copy from the same frontmatter.
    A shared, non-role file (protocol text every role's brief points at,
    e.g. this suite's `protocol/shared-protocol.md`) lives in
    `skills/<name>/protocol/`, never `agents/` — every file in `agents/`
