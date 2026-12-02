@@ -1382,5 +1382,47 @@ class RunFolderTests(unittest.TestCase):
                          "oracle's STAGES tuple")
 
 
+class ConfirmerBatchingContractTests(unittest.TestCase):
+    """Confirmer fan-out is bounded at 5 per message (spec-review D-033):
+    pinned in contracts/run-sequence.md (§ Mode, Order step 5, § Resume)
+    and mirrored concisely in SKILL.md, with kept order preserved and no
+    special 'above 20' threshold."""
+
+    def test_run_sequence_pins_confirmer_batches_of_five(self):
+        root = Path(__file__).resolve().parent.parent
+        md = (root / "contracts" / "run-sequence.md").read_text(encoding="utf-8")
+
+        mode_match = re.search(
+            r"^\*\*Mode\*\* — .*?(?=\n\n\*\*Order\*\*:)", md, re.S | re.M)
+        self.assertIsNotNone(mode_match, "run-sequence.md lost its Mode paragraph")
+        mode_flat = re.sub(r"\s+", " ", mode_match.group(0))
+        for token in ("batches of at most 5 findings",
+                      "one message per batch",
+                      "in kept order",
+                      "confirm-<F-id>"):
+            self.assertIn(token, mode_flat)
+        self.assertNotIn("above 20", mode_flat.lower())
+
+        step5_match = re.search(r"^5\. .*?(?=\n6\. )", md, re.S | re.M)
+        self.assertIsNotNone(step5_match, "run-sequence.md lost Order step 5")
+        step5_flat = re.sub(r"\s+", " ", step5_match.group(0))
+        self.assertIn("at most 5 per message", step5_flat)
+        self.assertIn("in kept order", step5_flat)
+
+        resume_match = re.search(
+            r"^\*\*Resume\*\* \(a session killed mid-run\):.*\Z", md, re.S | re.M)
+        self.assertIsNotNone(resume_match, "run-sequence.md lost its Resume section")
+        resume_flat = re.sub(r"\s+", " ", resume_match.group(0))
+        self.assertIn("at most 5 per message", resume_flat)
+        self.assertIn("in kept order", resume_flat)
+
+    def test_skill_md_mirrors_confirmer_batch_cap(self):
+        root = Path(__file__).resolve().parent.parent
+        skill = (root / "SKILL.md").read_text(encoding="utf-8")
+        flat = re.sub(r"\s+", " ", skill)
+        self.assertIn("batches of ≤ 5", flat)
+        self.assertNotIn("D-033", skill)
+
+
 if __name__ == "__main__":
     unittest.main()
