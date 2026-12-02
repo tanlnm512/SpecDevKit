@@ -617,6 +617,47 @@ class SyncShTests(SyncShBase):
         self.assertEqual(dest.read_text(), edited)
         self.assertEqual(self.home_snapshot(), after_edit)
 
+    def test_divergent_twin_brief_refuses_in_preflight_and_writes_nothing(self):
+        # spec-build ships byte-identical twins of spec-review's three lens
+        # briefs and panel-protocol.md (spec-build D-079). Alphabetical SKILLS
+        # order makes spec-build the first owner in flat def roots; identical
+        # twins install cleanly (spec-review skips), while a divergent twin
+        # trips def_dedup_gate in preflight and writes nothing anywhere.
+        twins = (
+            "agents/spec-review-correctness.md",
+            "agents/spec-review-security.md",
+            "agents/spec-review-quality.md",
+            "protocol/panel-protocol.md",
+        )
+        for rel in twins:
+            for skill in (EXECUTE_SKILL, CMD_SKILL):
+                dest = self.repo / skill / rel
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(REPO_ROOT / skill / rel, dest)
+            if rel.startswith("agents/"):
+                shutil.copy2(REPO_ROOT / rel, self.repo / rel)
+
+        r0 = self.run_sync()
+        self.assertEqual(r0.returncode, 0, r0.stdout + r0.stderr)
+        self.assertIn(
+            "shared archetype, byte-identical (owned by an earlier skill)",
+            r0.stdout)
+        chk0 = self.run_sync("--check")
+        self.assertEqual(chk0.returncode, 0, chk0.stdout + chk0.stderr)
+
+        before = self.home_snapshot()
+        victim = self.repo / CMD_SKILL / "agents" / "spec-review-correctness.md"
+        victim.write_text(victim.read_text() + "\n<!-- diverged -->\n")
+        for argv in ((), ("--check",)):
+            r = self.run_sync(*argv)
+            self.assertNotEqual(r.returncode, 0, argv)
+            self.assertIn("REFUSE archetype spec-review-correctness.md",
+                          r.stderr)
+            self.assertIn("spec-review's brief differs from spec-build's",
+                          r.stderr)
+            self.assertIn("PREFLIGHT FAILED — nothing was written", r.stdout)
+            self.assertEqual(self.home_snapshot(), before, argv)
+
     def test_mode_flags_are_validated_before_anything_runs(self):
         self.assertEqual(self.run_sync("--bogus").returncode, 2)
         self.assertEqual(

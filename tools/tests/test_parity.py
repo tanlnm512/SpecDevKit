@@ -36,6 +36,12 @@ class ArchetypeParityTests(unittest.TestCase):
     shipped by several skills is byte-shared — sync.sh refuses a
     divergent install, this fails it in CI first."""
 
+    LIGHT_FORM_TWINS = {
+        "agents/spec-review-correctness.md",
+        "agents/spec-review-security.md",
+        "agents/spec-review-quality.md",
+        "protocol/panel-protocol.md",
+    }
     SHIPPED = {
         "spec-define": {"agents/analyst.md", "protocol/lenses.md",
                         "protocol/shared-protocol.md"},
@@ -43,7 +49,7 @@ class ArchetypeParityTests(unittest.TestCase):
                         "agents/tester.md", "agents/auditor.md",
                         "protocol/lenses.md", "protocol/shared-protocol.md"},
         "spec-build": {"agents/developer.md", "agents/auditor.md",
-                         "protocol/shared-protocol.md"},
+                       "protocol/shared-protocol.md"} | LIGHT_FORM_TWINS,
     }
     SPAN_LOCAL = {"protocol/lenses.md"}
 
@@ -66,6 +72,17 @@ class ArchetypeParityTests(unittest.TestCase):
                 digests = {hashlib.sha256(p.read_bytes()).hexdigest()
                            for p in paths}
                 self.assertEqual(len(digests), 1, paths)
+
+    def test_spec_build_light_form_twins_match_spec_review(self):
+        """spec-build ships spec-review's three lens briefs and
+        panel-protocol.md as byte-identical twins (spec-build D-079):
+        edit spec-review's, then copy it over."""
+        for rel in sorted(self.LIGHT_FORM_TWINS):
+            with self.subTest(twin=rel):
+                master = REPO_ROOT / "skills" / "spec-review" / rel
+                copy = REPO_ROOT / "skills" / "spec-build" / rel
+                self.assertEqual(master.read_bytes(), copy.read_bytes(),
+                                 f"{copy} diverged from {master}")
 
 
 class ParityTests(unittest.TestCase):

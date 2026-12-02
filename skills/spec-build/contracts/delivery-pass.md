@@ -72,11 +72,19 @@ separate gates:
    one reader: for a change touching auth, persistence, or a
    migration — or whenever the user asks — also run `/spec-review
    branch` and treat its confirmed findings like the auditor's. When the
-   full oracle run is out of proportion to the change, the light form is
-   the three review briefs (correctness, security, quality) spawned
-   directly on the diff, each finding verified by reading its cited
-   lines before it is reported — say in the summary that this form ran
-   and what it did not cover (no independent confirmation stage).
+   full oracle run is out of proportion to the change, the light form
+   replaces the `/spec-review branch` run and **never the auditor** —
+   the auditor's implementation-diff review always runs (D-079). The
+   light form spawns the three shipped review briefs
+   (`agents/spec-review-correctness.md`,
+   `agents/spec-review-security.md`, and
+   `agents/spec-review-quality.md`, over `protocol/panel-protocol.md` —
+   byte-identical twins of `spec-review`'s) directly on the same
+   `reviewer-diff.patch` the auditor reads (`--emit-spawns` writes it;
+   its absolute path leads each payload), with each finding verified by
+   reading its cited lines before it is reported — say in the summary
+   that this form ran and what it did not cover (no independent
+   confirmation stage).
    Resolve every BLOCK; own or rule every WARN/NIT. A frozen Code
    state's drift WARNs (a citation's line moved, the Baseline behind HEAD)
    are expected once code lands — dod counts them as ruled. Draft
