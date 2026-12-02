@@ -43,6 +43,8 @@ ANCHORS = (
     "not final; do not stop on it",
     "up to three times",
     "blocked: <tool> did not answer",
+    "cooldown pause",
+    "cooldown: <duration>",
     "Never work around it",
     "never a failed check",
     "not run: <why>",

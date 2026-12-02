@@ -97,7 +97,10 @@ refusal about your own output — is never yours. The other two are:
   call again up to three times, pausing between tries; if it still does
   not answer, stop and report
   `blocked: <tool> did not answer: <error>`. Never turn it into a
-  verdict.
+  verdict. A rate limit takes a **cooldown pause** before the retry: the
+  interval the error names, otherwise one minute before the second try
+  and five minutes before the third; say `cooldown: <duration>` in your
+  run output, never a bare re-spawn.
 - **Stop and report**: a refusal by policy. Permission denied, a guard,
   a hook, the boundary of your scope. Never work around it — no second
   route to the same file; report its exact text and stop.

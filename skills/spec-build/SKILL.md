@@ -196,7 +196,10 @@ not answer is not a failed implementation**: when a developer
 session is lost, rate-limited or times out, the task's acceptance
 commands did not fail — nothing ran. Release the claim
 (`mark.py release <spec> T### --reason "blocked: <tool> did not answer: <what>"`),
-spawn the task again, and count the retries: three per task, then
+spawn the task again — after a cooldown pause when the spawn was
+rate-limited (`rules/engineering-rules.md` § Refusals and failed calls:
+the interval the error names, else one minute, then five; print
+`cooldown: <duration>`) — and count the retries: three per task, then
 stop and tell the owner which task, which error and how many times.
 A fix round opens only on failed implementation, a red acceptance
 command or proof that ran, or an auditor BLOCK — never on a call
