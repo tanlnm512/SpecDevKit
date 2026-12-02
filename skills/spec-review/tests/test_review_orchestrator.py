@@ -1424,5 +1424,36 @@ class ConfirmerBatchingContractTests(unittest.TestCase):
         self.assertNotIn("D-033", skill)
 
 
+class CarrierFactsContractTests(unittest.TestCase):
+    """The two review carrier facts (spec-review D-034): fast mode runs
+    no triage spawn and no cross-lens pass — the resume slots it
+    reserves are placeholders — and a fix-review finding enters
+    tracked unconfirmed as `fix-review-N` with `fix: pending`, for the
+    next round's fixer to act on."""
+
+    def test_run_sequence_states_the_fast_mode_placeholders(self):
+        root = Path(__file__).resolve().parent.parent
+        md = (root / "contracts" / "run-sequence.md").read_text(encoding="utf-8")
+        mode_match = re.search(
+            r"^\*\*Mode\*\* — .*?(?=\n\n\*\*Order\*\*:)", md, re.S | re.M)
+        self.assertIsNotNone(mode_match, "run-sequence.md lost its Mode paragraph")
+        mode_flat = re.sub(r"\s+", " ", mode_match.group(0))
+        for token in ("no triage spawn and no cross-lens pass",
+                      "placeholders the session skips",
+                      "triage-general",
+                      "crosslens"):
+            self.assertIn(token, mode_flat)
+
+    def test_run_sequence_states_the_fix_review_carrier_fact(self):
+        root = Path(__file__).resolve().parent.parent
+        md = (root / "contracts" / "run-sequence.md").read_text(encoding="utf-8")
+        step7_match = re.search(r"^7\. .*?(?=\n8\. )", md, re.S | re.M)
+        self.assertIsNotNone(step7_match, "run-sequence.md lost Order step 7")
+        step7_flat = re.sub(r"\s+", " ", step7_match.group(0))
+        for token in ("not confirmed", "fix-review-N", "fix: pending",
+                      "next round's fixer acts on it", "unconfirmed"):
+            self.assertIn(token, step7_flat)
+
+
 if __name__ == "__main__":
     unittest.main()

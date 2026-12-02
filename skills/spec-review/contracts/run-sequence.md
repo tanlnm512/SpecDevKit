@@ -129,8 +129,12 @@ of at most 5 findings** (D-033): one message per batch, one fresh
 confirmer per finding, in kept order, starting the next batch only
 once the last has answered; a `confirm-<F-id>` stage is saved per
 finding as before. `fast`: one general reviewer and inline
-confirmation, so every finding is `unconfirmed (self-checked)`.
-Without subagent dispatch every mode confirms inline.
+confirmation, so every finding is `unconfirmed (self-checked)` —
+**no triage spawn and no cross-lens pass** (D-034): the two resume
+slots a fast run reserves, `triage-general` and `crosslens`, are
+placeholders the session skips — no spawn, no dedupe; their stage
+data is saved only so the resume skeleton advances. Without subagent
+dispatch every mode confirms inline.
 
 **Order**:
 
@@ -160,7 +164,10 @@ Without subagent dispatch every mode confirms inline.
 7. Fix loop, per round n: `run-save --stage fix-<n>-snapshot` →
    fixer → `fix-<n>-check` → `fix-<n>-gate` → verify each finding
    (`fix-<n>-verify`) → fix-review (`fix-<n>-review`) → next round;
-   then `loop-final` → `report --kind fix`.
+   then `loop-final` → `report --kind fix`. A fix-review finding is
+   **not confirmed** before the next round (D-034): it enters
+   `tracked` as `fix-review-N` with `fix: pending`, and the next
+   round's fixer acts on it; the report labels it `unconfirmed`.
 8. pr mode with `previous_ref`: `git checkout <previous_ref>` once the
    report is out, or tell the user the PR head is still checked out.
 

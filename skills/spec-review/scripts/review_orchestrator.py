@@ -1610,9 +1610,17 @@ def _next_stage(saved: list[str], data: dict[str, dict]) -> str | None:
     """The first skeleton slot with no save. Lenses: fast mode (the
     saved scope's `fast_mode_default`) runs one general lens, full mode
     runs every LENSES lens — the lens set is the mode's, never the
-    saved subset. Confirm slots come from the saved crosslens data's
-    kept ids. None means the skeleton is exhausted — continue from the
-    saved data (the fix loop's rounds are the orchestrator's count)."""
+    saved subset. The fast skeleton still reserves the `triage-general`
+    and `crosslens` slots — one STAGES vocabulary serves both modes —
+    but in fast mode they are placeholders (D-034): a fast run spawns
+    no triage editor and runs no cross-lens pass (the general
+    reviewer's findings confirm inline), so the session skips both
+    spawns and saves their placeholder stage data only to advance this
+    skeleton. Confirm slots come from the saved crosslens data's kept
+    ids — a fast run's placeholder crosslens save carries none, so
+    confirmation stays inline. None means the skeleton is exhausted —
+    continue from the saved data (the fix loop's rounds are the
+    orchestrator's count)."""
     scope_data = (data.get("scope", {}) or {}).get("data") or {}
     if scope_data.get("fast_mode_default"):
         lenses = ["general"]
