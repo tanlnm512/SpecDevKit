@@ -1,0 +1,312 @@
+census_diff.py — Wave 2 census vs Wave 1 analysts' rows
+census: /tmp/sdk-model-effort/wave2/census.json (127 rows: 36 role×lens units, 84 orchestrator steps, 7 never-rows)
+wave1 dir: /tmp/sdk-model-effort/wave1 — reports: spec-build.md (15 rows); spec-define.md (7 rows); spec-design.md (18 rows); spec-discover.md (9 rows); spec-release.md (8 rows); spec-review.md (12 rows); spec-ship.md (9 rows)
+ABSENT for this run — no report, or a report with no ```json rows yet (census rows there are UNPROVEN, not MISSING): none
+matching: (skill, unit) buckets; lens_or_step fuzzy score = exact 1.0 / substring 0.95 / 0.7·containment + 0.3·Jaccard over idf-weighted content tokens (function and domain-generic words dropped, light stemming, tokens match on equality or ≥4-char prefix), raised to 0.40/0.60/0.80 on 1/2/3+ shared content bigrams, and to 0.55 when both labels open with the same head noun; COVERED if ≥ 0.34 (WEAK if < 0.50; GENERIC = Wave 1 label with no content word, covering the census row that carries it); one Wave 1 row may cover several census rows
+#k = 0-based index of the row in that report's ```json list. [role] = agent spawn unit, [step] = orchestrator-session step, [never] = census row the kit cannot spawn from this skill. (optional) = gated spawn/step (not on the default full-tier / standard-effort / full-mode / fresh-run path).
+
+== spec-discover  (census: 4 role rows, 8 steps, 0 never | wave1: 9 rows in spec-discover.md)
+COVERED (9)
+  [role] panelist        "visionary"
+      1.00  ← spec-discover.md#6  panelist "visionary"
+  [role] panelist        "cynic"
+      1.00  ← spec-discover.md#7  panelist "cynic"
+  [role] panelist        "minimalist"
+      1.00  ← spec-discover.md#8  panelist "minimalist"
+  [step] orchestrator    "stage 2b — panel dispatch, digest validation, labelled presentation"
+      1.00  ← spec-discover.md#2  orchestrator "stage 2b — panel dispatch, digest validation, labelled presentation"
+  [step] orchestrator    "stage 3 — trade-off matrix (one table, no recommendation)"
+      0.95  ← spec-discover.md#3  orchestrator "stage 3 — trade-off matrix"
+  [step] orchestrator    "stage 4 — socratic refinement (single questions, soft cap five, then confirm)"
+      0.95  ← spec-discover.md#4  orchestrator "stage 4 — socratic refinement (single questions, soft cap five)"
+  [step] orchestrator    "stage 5 — handoff (author idea brief, collision ask, mechanical gate, name /spec-define)"
+      0.95  ← spec-discover.md#5  orchestrator "stage 5 — handoff (author idea brief, collision ask, mechanical gate)"
+  [step] orchestrator    "stage 2a — evidence pack (gather GitHub + web before the lenses; the optional neutral-researcher spawn)"
+      0.93  ← spec-discover.md#1  orchestrator "stage 2a — evidence pack (GitHub + web, optional neutral researcher)"
+  [step] orchestrator    "stage 1 — context discovery (restate the ask + exactly one question)"
+      0.93  ← spec-discover.md#0  orchestrator "stage 1 — context discovery (restate + one question)"
+MISSING (3)
+  [role] researcher      "evidence pack (GitHub + web grounding) — no brief, never a lens seat"  (optional)
+      nearest below threshold: 0.80  spec-discover.md#1 orchestrator "stage 2a — evidence pack (GitHub + web, optional neutral researcher)"  (other unit — merged into an orchestrator step?)
+  [step] orchestrator    "`handoff [name]` entry — compile-only, no panel (jump to stage 5)"  (optional)
+      nearest below threshold: 0.24  spec-discover.md#5 orchestrator "stage 5 — handoff (author idea brief, collision ask, mechanical gate)"
+  [step] orchestrator    "resume a dead session (restate from brainstorms/<name>.md, confirm direction)"  (optional)
+      nearest below threshold: 0.12  spec-discover.md#0 orchestrator "stage 1 — context discovery (restate + one question)"
+EXTRA (0) — Wave 1 rows matching no census row
+
+== spec-define  (census: 1 role rows, 7 steps, 2 never | wave1: 7 rows in spec-define.md)
+COVERED (6)
+  [role] analyst         "intent (intake probe; `--repair intent` re-scout)"
+      0.55  ← spec-define.md#6  analyst "intent lens (survey probe)"
+  [step] orchestrator    "the non-answer rule — hard stop (print the round, end the turn, resolve nothing)"
+      0.81  ← spec-define.md#2  orchestrator "non-answer hard stop"
+  [step] orchestrator    "step 5 — handoff (name the artifact and /spec-design <name>; no commit)"
+      0.81  ← spec-define.md#5  orchestrator "handoff to spec-design"
+  [step] orchestrator    "step 1 — scaffold-lite (consume a brainstorm handoff; create specs/<name>/intent.md; seed hotfix lineage)"
+      0.60  ← spec-define.md#0  orchestrator "intake probe (step 1 scaffold-lite + step 2 probe dispatch)"
+  [step] orchestrator    "step 3 — grill the frontier (rounds: whole frontier per round, NEEDS CLARIFICATION markers, three-way closures)"
+      0.41  WEAK  ← spec-define.md#1  orchestrator "grilling rounds (design tree, frontier, recommended answers, closures)"
+  [step] orchestrator    "step 2 — probe the repo (inline grep, or dispatch the analyst's intent payload)"
+      0.40  WEAK  ← spec-define.md#0  orchestrator "intake probe (step 1 scaffold-lite + step 2 probe dispatch)"
+MISSING (2)
+  [step] orchestrator    "step 4 — the gate (check.py --intent-only; fix named failures; rerun)"
+      nearest below threshold: 0.27  spec-define.md#3 orchestrator "authoring and validating intent.md (closures + the gate)"
+  [step] orchestrator    "repair / resume — classify intent.md (stale baseline → `--repair intent` re-scout; open markers → re-ask)"  (optional)
+EXTRA (2) — Wave 1 rows matching no census row
+  spec-define.md#3  orchestrator    "authoring and validating intent.md (closures + the gate)"
+      nearest census (same skill, this unit — below threshold): [step] spec-define/orchestrator "step 4 — the gate (check.py --intent-only; fix named failures; rerun)" (0.27)
+      nearest census (other skill): [step] spec-discover/orchestrator "stage 5 — handoff (author idea brief, collision ask, mechanical gate, name /spec-define)" (0.36)
+  spec-define.md#4  orchestrator    "bugfix deltas path (as documented: none — only the Type header)"
+      nearest census: none above 0.10 — no counterpart in the kit's surface
+MERGED COVERAGE — one Wave 1 row is the best match of several census rows:
+  spec-define.md#0 covers 2: "step 1 — scaffold-lite (consume a brainstorm handoff; create specs/<nam; "step 2 — probe the repo (inline grep, or dispatch the analyst's intent 
+
+== spec-design  (census: 8 role rows, 16 steps, 3 never | wave1: 18 rows in spec-design.md)
+COVERED (20)
+  [role] analyst         "research (web; writes researcher.md, spawned out-of-band)"
+      0.83  ← spec-design.md#9  analyst "research lens (web)"
+  [role] analyst         "constitution (article proposals returned in the digest; writes nothing)"
+      0.74  ← spec-design.md#10  analyst "constitution lens"
+  [role] architect       "tech+plan merged (`design` payload, Effort: standard — the template default)"
+      0.93  ← spec-design.md#13  architect "merged tech+plan spawn (Effort: standard, the template default)"
+  [role] architect       "tech (own spawn — Effort: large; `--repair tech` incl. converge DELTA re-ground)"
+      0.91  ← spec-design.md#11  architect "tech lens (incl. converge delta re-ground repair)"
+  [role] architect       "plan (own spawn — Effort: large; `--repair plan`)"
+      0.75  ← spec-design.md#12  architect "plan lens"
+  [role] architect       "tasks (always its own spawn; waits for tech, plan and qa)"
+      0.75  ← spec-design.md#14  architect "tasks lens"
+  [role] auditor         "contract review at the approve stop (read-only; reviewer-contract.md)"
+      0.55  ← spec-design.md#16  auditor "contract mode (the approve gate; spawned by spec-design)"
+  [role] tester          "qa (test.md authoring, implementation-blind; lensless brief)"
+      0.90  ← spec-design.md#15  tester "qa lens (test.md authoring, implementation-blind)"
+  [step] orchestrator    "wave dispatch + digest validation + status writes (sole spawner; --native-agents route)"
+      0.80  ← spec-design.md#3  orchestrator "wave dispatch (frontier loop; digest validation; --native-agents route)"
+  [step] orchestrator    "research gate decision (gate stays undetermined until Questions & options resolves it; `run` → out-of-band researcher)"
+      0.76  ← spec-design.md#1  orchestrator "research-gate decision"
+  [step] orchestrator    "approve hard stop 1 — review (emit reviewer-contract.md; spawn the read-only auditor)"
+      0.57  ← spec-design.md#5  orchestrator "contract-review orchestration at the approve stop"
+  [step] orchestrator    "draft spec.md from intent.md (the `spec` node: three steps, fill inline, re-run check.py)"
+      0.55  ← spec-design.md#0  orchestrator "draft spec.md from intent (+ clarify loop; Tier/Effort/Mode/Type headers)"
+  [step] orchestrator    "verify triage (mechanical gate; inline fixes limited to --fix-burndown and format-only edits)"
+      0.55  ← spec-design.md#4  orchestrator "verify triage, repair routing, converge re-ground dispatch, decision propagation"
+  [step] orchestrator    "constitution step (propose articles with the user; `--constitution` check)"
+      0.55  ← spec-design.md#2  orchestrator "constitution step (with the user; optional analyst constitution lens)"
+  [step] orchestrator    "approve hard stop 2 — every BLOCK gets an owner (repair + ONE re-review, or put it to the user)"
+      0.55  ← spec-design.md#6  orchestrator "approve-gate presentation and freeze hand-off"
+  [step] orchestrator    "approve hard stop 3 — record (freeze.py folds the review payload; one writer)"
+      0.55  ← spec-design.md#6  orchestrator "approve-gate presentation and freeze hand-off"
+  [step] orchestrator    "approve hard stop 4 — present the digest and wait"
+      0.55  ← spec-design.md#6  orchestrator "approve-gate presentation and freeze hand-off"
+  [step] orchestrator    "approve hard stop 5 — on the explicit yes, hand freeze.py --approve to the user (never run it yourself)"
+      0.55  ← spec-design.md#6  orchestrator "approve-gate presentation and freeze hand-off"
+  [step] orchestrator    "clarify loop (resolve real markers with the user)"
+      0.40  WEAK  ← spec-design.md#0  orchestrator "draft spec.md from intent (+ clarify loop; Tier/Effort/Mode/Type headers)"
+  [step] orchestrator    "frontier loop (poll status; dispatch ready nodes as waves; run gates; repeat until APPROVE or BLOCKED)"
+      0.40  WEAK  ← spec-design.md#3  orchestrator "wave dispatch (frontier loop; digest validation; --native-agents route)"
+MISSING (4)
+  [step] orchestrator    "intake gate (`--span shape` refuses at invocation when the intent node is BLOCKED)"  (optional)
+      nearest below threshold: 0.21  spec-design.md#1 orchestrator "research-gate decision"
+  [step] orchestrator    "decision that changes the contract (propagate a ruling through spec → tech-spec → test.md → plan → tasks)"  (optional)
+      nearest below threshold: 0.28  spec-design.md#1 orchestrator "research-gate decision"
+  [step] orchestrator    "repair runs (`--emit-spawns --repair <node>` emits one node's payload alone; router verbs `plan`/`tech`/`qa`/`tasks`/`re-ground`)"  (optional)
+      nearest below threshold: 0.23  spec-design.md#4 orchestrator "verify triage, repair routing, converge re-ground dispatch, decision propagation"
+  [step] orchestrator    "`continue <spec>` — resume the authoring run from doc state (router verb; no dedicated section — the frontier is the only scheduler)"  (optional)
+      nearest below threshold: 0.19  spec-design.md#3 orchestrator "wave dispatch (frontier loop; digest validation; --native-agents route)"
+EXTRA (2) — Wave 1 rows matching no census row
+  spec-design.md#7  orchestrator    "fast-mode inline execute (boundary: spec-build span)"
+      nearest census (same skill, this unit — below threshold): [step] spec-design/orchestrator "intake gate (`--span shape` refuses at invocation when the intent node is BLOCKED)" (0.14)
+      nearest census (other skill): [step] spec-build/orchestrator "`Mode: fast` inline execute (tiny only — spawn nothing, implement each payload yourself)" (0.60)
+  spec-design.md#17  auditor         "implementation-diff mode (boundary: spawned by spec-build; scored for coupling)"
+      nearest census (same skill, other unit — below threshold): [role] spec-design/tester "qa (test.md authoring, implementation-blind; lensless brief)" (0.14)
+      nearest census (other skill): [role] spec-build/auditor "implementation-diff review (read-only; reviewer-diff.md + reviewer-diff.patch)" (0.55)
+NEVER (1) — Wave 1 rows scoring a unit the kit cannot spawn from this skill
+  spec-design.md#8  "survey lens (retired by D-063)"  0.86  ← census never-row: "survey — retired by D-063 (node and survey.md gone)"
+MERGED COVERAGE — one Wave 1 row is the best match of several census rows:
+  spec-design.md#0 covers 2: "draft spec.md from intent.md (the `spec` node: three steps, fill inline; "clarify loop (resolve real markers with the user)"
+  spec-design.md#3 covers 2: "frontier loop (poll status; dispatch ready nodes as waves; run gates; r; "wave dispatch + digest validation + status writes (sole spawner; --nati
+  spec-design.md#6 covers 4: "approve hard stop 2 — every BLOCK gets an owner (repair + ONE re-review; "approve hard stop 3 — record (freeze.py folds the review payload; one w; "approve hard stop 4 — present the digest and wait"; "approve hard stop 5 — on the explicit yes, hand freeze.py --approve to 
+
+== spec-build  (census: 7 role rows, 22 steps, 2 never | wave1: 15 rows in spec-build.md)
+COVERED (21)
+  [role] auditor         "implementation-diff review (read-only; reviewer-diff.md + reviewer-diff.patch)"
+      0.60  ← spec-build.md#13  auditor "implementation-diff review (delivery pass)"
+  [role] developer       "fix rounds 1–3 (re-brief with the failure digest; the brief's model)"
+      0.80  ← spec-build.md#9  developer "fix rounds 2-3 (re-brief with the failure digest)"
+  [role] developer       "fix round 4 (fresh developer, one model step up; `Model:` line in the payload)"
+      0.79  ← spec-build.md#10  developer "round 4 (the model step)"
+  [role] developer       "implement (exactly one T### task per spawn)"
+      0.62  ← spec-build.md#8  developer "fresh implement of one task (round 1)"
+  [step] orchestrator    "fix-cap adjudication and the consequential-stop ask (`(fix 5/5)` stop marker; options each carry their consequence)"
+      0.83  ← spec-build.md#1  orchestrator "fix-cap adjudication and consequential-stop asks"
+  [step] orchestrator    "delivery pass 3 — review instruments (scope, clean, verifiers, mutate, block, dod; dispatch the auditor; resolve every BLOCK)"
+      0.80  ← spec-build.md#2  orchestrator "the delivery pass (proofs, regression, scope, clean, verifiers, mutate, dod, auditor dispatch, delivery block, summary)"
+  [step] orchestrator    "converge (drift detected after landing → `--repair tech` is spec-design's; `audit.py converge` re-grounds; appended tasks get the next free T-ID)"
+      0.80  ← spec-build.md#4  orchestrator "converge (re-ground is spec-design's; audit.py converge; appended tasks)"
+  [step] orchestrator    "resume a dead run / settle orphan claims (markers in task.md are the whole state)"
+      0.74  ← spec-build.md#7  orchestrator "resume / orphan settlement"
+  [step] orchestrator    "run-budget stop (30 spawns / 120 minutes per run by default; the budget is a ceiling — a run parks before a wave that would spend past it)"
+      0.74  ← spec-build.md#5  orchestrator "run-budget stop"
+  [step] orchestrator    "worktree isolation (`--isolate worktree`: each implementer in its own detached worktree; landing)"
+      0.68  ← spec-build.md#6  orchestrator "worktree-isolation landing (--isolate worktree)"
+  [step] orchestrator    "implementation waves — execute wave dispatch (emit → `mark.py claim --wave` → spawn exactly the emitted payloads in ONE message → collect + validate digests → `mark.py land`)"
+      0.60  ← spec-build.md#0  orchestrator "execute wave dispatch + re-brief round"
+  [step] orchestrator    "delivery pass 7 — C2, the delivery record (Delivered:, delivery block, Status: done, retro.md)"
+      0.60  ← spec-build.md#2  orchestrator "the delivery pass (proofs, regression, scope, clean, verifiers, mutate, dod, auditor dispatch, delivery block, summary)"
+  [step] orchestrator    "delivery pass 1 — proofs (`audit.py proofs <spec-dir> --run`, fresh)"
+      0.55  ← spec-build.md#2  orchestrator "the delivery pass (proofs, regression, scope, clean, verifiers, mutate, dod, auditor dispatch, delivery block, summary)"
+  [step] orchestrator    "delivery pass 2 — regression gate (`audit.py regression`; NONE is never a pass)"
+      0.55  ← spec-build.md#2  orchestrator "the delivery pass (proofs, regression, scope, clean, verifiers, mutate, dod, auditor dispatch, delivery block, summary)"
+  [step] orchestrator    "delivery pass 4 — delivery summary → the user's explicit yes (tick and commit only on it)"
+      0.55  ← spec-build.md#2  orchestrator "the delivery pass (proofs, regression, scope, clean, verifiers, mutate, dod, auditor dispatch, delivery block, summary)"
+  [step] orchestrator    "delivery pass 5 — tick (`scripts/tick.py`; "later" rulings park in BACKLOG.md)"
+      0.55  ← spec-build.md#2  orchestrator "the delivery pass (proofs, regression, scope, clean, verifiers, mutate, dod, auditor dispatch, delivery block, summary)"
+  [step] orchestrator    "delivery pass 6 — C1, the implementation commit (staged by path, never `git add -A`)"
+      0.55  ← spec-build.md#2  orchestrator "the delivery pass (proofs, regression, scope, clean, verifiers, mutate, dod, auditor dispatch, delivery block, summary)"
+  [step] orchestrator    "delivery pass 8 — close the run (name /spec-ship and /spec-release, do neither; archive on request; re-point the record after a history rewrite)"
+      0.55  ← spec-build.md#2  orchestrator "the delivery pass (proofs, regression, scope, clean, verifiers, mutate, dod, auditor dispatch, delivery block, summary)"
+  [step] orchestrator    "fix rounds — round dispatch (re-emit with the failure digest; claim the fresh wave; honor the round-4 `Model:` line by harness)"
+      0.49  WEAK  ← spec-build.md#0  orchestrator "execute wave dispatch + re-brief round"
+  [step] orchestrator    "router verbs — partial runs on request (`test` = delivery-pass steps 1–2 alone; `audit` = step 3 alone; `implement <spec> [T###]` = execute node without ticks or commits)"
+      0.40  WEAK  ← spec-build.md#2  orchestrator "the delivery pass (proofs, regression, scope, clean, verifiers, mutate, dod, auditor dispatch, delivery block, summary)"
+  [step] orchestrator    "mid-execution rulings (D-### ruling and keep moving; stop and ask only for an irreversible or destructive operation)"
+      0.40  WEAK  ← spec-build.md#1  orchestrator "fix-cap adjudication and consequential-stop asks"
+MISSING (8)
+  [role] correctness     "light-form review — spec-review-correctness brief spawned directly on the diff (no brief shipped in this package)"  (optional)
+      nearest below threshold: 0.34  spec-build.md#13 auditor "implementation-diff review (delivery pass)"  (other unit — merged into an orchestrator step?)
+  [role] quality         "light-form review — spec-review-quality brief spawned directly on the diff (no brief shipped in this package)"  (optional)
+      nearest below threshold: 0.34  spec-build.md#13 auditor "implementation-diff review (delivery pass)"  (other unit — merged into an orchestrator step?)
+  [role] security        "light-form review — spec-review-security brief spawned directly on the diff (no brief shipped in this package)"  (optional)
+      nearest below threshold: 0.34  spec-build.md#13 auditor "implementation-diff review (delivery pass)"  (other unit — merged into an orchestrator step?)
+  [step] orchestrator    "invocation gate (`--span execute` refuses a docset that is not approved; entry routing incl. resume/continue)"  (optional)
+      nearest below threshold: 0.22  spec-build.md#7 orchestrator "resume / orphan settlement"
+  [step] orchestrator    "preflight (`audit.py preflight` — GO / NO-GO; a NO-GO is the user's to settle before any developer is spawned)"
+      nearest below threshold: 0.22  spec-build.md#7 orchestrator "resume / orphan settlement"
+  [step] orchestrator    "`Mode: fast` inline execute (tiny only — spawn nothing, implement each payload yourself)"  (optional)
+      nearest below threshold: 0.15  spec-build.md#0 orchestrator "execute wave dispatch + re-brief round"
+  [step] orchestrator    "a spawn that did not answer (release the claim, re-spawn, three retries per task, then stop and tell the owner)"  (optional)
+      nearest below threshold: 0.22  spec-build.md#5 orchestrator "run-budget stop"
+  [step] orchestrator    "custom runner / headless drive (`--runner`, batched `--parallel N`)"  (optional)
+EXTRA (3) — Wave 1 rows matching no census row
+  spec-build.md#11  developer       "final-action digest file write (in-spawn step)"
+      nearest census (same skill, this unit — below threshold): [role] spec-build/developer "fix rounds 1–3 (re-brief with the failure digest; the brief's model)" (0.12)
+      nearest census (other skill): [role] spec-review/quality "final assessment (stage 3 synthesis; ask `final` / `final-project`)" (0.55)
+  spec-build.md#12  developer       "blocked / typed-deviation reporting (in-spawn step)"
+      nearest census (same skill, other unit — below threshold): [step] spec-build/orchestrator "delivery pass 7 — C2, the delivery record (Delivered:, delivery block, Status: done, retro.md)" (0.17)
+  spec-build.md#14  auditor         "converge mode"
+      nearest census (same skill, other unit): [step] spec-build/orchestrator "converge (drift detected after landing → `--repair tech` is spec-design's; `audit.py converge` re-grounds; appended tasks get the next free T-ID)" (0.72)
+      nearest census (other skill): [role] spec-design/architect "tech (own spawn — Effort: large; `--repair tech` incl. converge DELTA re-ground)" (0.73)
+MERGED COVERAGE — one Wave 1 row is the best match of several census rows:
+  spec-build.md#0 covers 2: "implementation waves — execute wave dispatch (emit → `mark.py claim --w; "fix rounds — round dispatch (re-emit with the failure digest; claim the
+  spec-build.md#2 covers 9: "router verbs — partial runs on request (`test` = delivery-pass steps 1–; "delivery pass 1 — proofs (`audit.py proofs <spec-dir> --run`, fresh)"; "delivery pass 2 — regression gate (`audit.py regression`; NONE is never; "delivery pass 3 — review instruments (scope, clean, verifiers, mutate, ; "delivery pass 4 — delivery summary → the user's explicit yes (tick and ; "delivery pass 5 — tick (`scripts/tick.py`; "later" rulings park in BACK; "delivery pass 6 — C1, the implementation commit (staged by path, never ; "delivery pass 7 — C2, the delivery record (Delivered:, delivery block, ; "delivery pass 8 — close the run (name /spec-ship and /spec-release, do 
+  spec-build.md#1 covers 2: "mid-execution rulings (D-### ruling and keep moving; stop and ask only ; "fix-cap adjudication and the consequential-stop ask (`(fix 5/5)` stop m
+
+== spec-review  (census: 13 role rows, 14 steps, 0 never | wave1: 12 rows in spec-review.md)
+COVERED (11)
+  [role] confirmer       "confirm one kept finding (ask `confirm`; fresh per finding)"
+      0.62  ← spec-review.md#9  confirmer "independent confirmation of one kept finding"
+  [role] correctness     "lens review (ask `review` / `review-project`)"
+      0.50  GENERIC (Wave 1 label carries only the unit's generic name)  ← spec-review.md#6  correctness "lens"
+  [role] fixer           "fix confirmed findings (ask `fixer`; the only role allowed to write)"
+      0.48  WEAK  ← spec-review.md#11  fixer "writes the fix (only writer)"
+  [role] quality         "lens review (ask `review` / `review-project`)"
+      0.50  GENERIC (Wave 1 label carries only the unit's generic name)  ← spec-review.md#8  quality "lens"
+  [role] scout           "preflight map (ask `scout`: modules / conventions / riskAreas)"
+      0.78  ← spec-review.md#5  scout "preflight map"
+  [role] security        "lens review (ask `review` / `review-project`)"
+      0.50  GENERIC (Wave 1 label carries only the unit's generic name)  ← spec-review.md#7  security "lens"
+  [role] verifier        "fix verdict and skip ruling (ask `verify`; fresh per tracked finding per round)"
+      0.63  ← spec-review.md#10  verifier "rules on one fix per round"
+  [step] orchestrator    "stage 3 triage (ask `triage` per lens → `cross-lens`)"
+      0.76  ← spec-review.md#2  orchestrator "triage per lens + crosslens"
+  [step] orchestrator    "verdict + recommendation (`merge` / `fix-first` / `human`) and the stop ask (`stopAsk`)"
+      0.58  ← spec-review.md#3  orchestrator "synthesis + merge recommendation"
+  [step] orchestrator    "stage 1 — the mechanical gate (scope the target; run the repo's own checks; red ends a fresh review)"
+      0.50  WEAK  ← spec-review.md#0  orchestrator "intake + mechanical gate"
+  [step] orchestrator    "review-then-ask flow (unattended: review with `fix_rounds: 0`, present, then `fix_from` run)"
+      0.40  WEAK  ← spec-review.md#4  orchestrator "fix-round dispatch + re-verification"
+MISSING (16)
+  [role] correctness     "fast-mode `general` review (one combined lens; inline confirmation)"  (optional)
+  [role] correctness     "fresh-eyes fix review (ask `fix-review`; seated on a read-only lens type — no brief of its own)"  (optional)
+  [role] quality         "triage editor (per-lens triage; ask `triage` — no brief)"
+  [role] quality         "cross-lens pass (dedupe; ask `cross-lens` — no brief)"
+  [role] quality         "final assessment (stage 3 synthesis; ask `final` / `final-project`)"
+  [role] quality         "fix-loop final assessment (ask `loop-final` → `report --kind fix`)"  (optional)
+  [step] orchestrator    "preflight 1.5 — the scout map (one read-only scout; a failed call degrades, never blocks)"  (optional)
+  [step] orchestrator    "stage 2 — review wave dispatch (one brief per lens in parallel; project mode: parts × lenses with a confirm-before-spawn go-ahead)"
+      nearest below threshold: 0.25  spec-review.md#4 orchestrator "fix-round dispatch + re-verification"
+  [step] orchestrator    "stage 3 confirmation (independent confirmer per kept finding; failed confirmations are kept and labelled, never dropped)"  (optional)
+  [step] orchestrator    "stage 3 synthesis → final assessment → `report --kind review`"
+      nearest below threshold: 0.24  spec-review.md#3 orchestrator "synthesis + merge recommendation"
+  [step] orchestrator    "stage 4 fix loop (fixer → verify → fix-review → next round; `loop-final` → `report --kind fix`)"  (optional)
+      nearest below threshold: 0.28  spec-review.md#4 orchestrator "fix-round dispatch + re-verification"
+  [step] orchestrator    "run mechanics (`O review_orchestrator.py`, one JSON per call; `status: error` stops the run; tools report first)"
+      nearest below threshold: 0.28  spec-review.md#0 orchestrator "intake + mechanical gate"
+  [step] orchestrator    "tools-report handshake on every spawned reply (`O handshake --role` before anything else is read; `O findings-parse` for a reviewer)"
+      nearest below threshold: 0.20  spec-review.md#1 orchestrator "stage dispatch, handshakes, checkpointing, telemetry"
+  [step] orchestrator    "a failed spawn call (nothing usable returned: no round opens, no finding changes; re-run the same stage, three tries, then stop and tell the owner)"  (optional)
+      nearest below threshold: 0.15  spec-review.md#4 orchestrator "fix-round dispatch + re-verification"
+  [step] orchestrator    "resume (`O run-resume --run-dir D`; nothing restarts)"  (optional)
+  [step] orchestrator    "pr / project-mode side steps (restore `<previous_ref>` after the report; a deferred gate on a fork PR runs only on go-ahead)"  (optional)
+      nearest below threshold: 0.22  spec-review.md#0 orchestrator "intake + mechanical gate"
+EXTRA (1) — Wave 1 rows matching no census row
+  spec-review.md#1  orchestrator    "stage dispatch, handshakes, checkpointing, telemetry"
+      nearest census (same skill, this unit — below threshold): [step] spec-review/orchestrator "stage 1 — the mechanical gate (scope the target; run the repo's own checks; red ends a fresh review)" (0.20)
+
+== spec-ship  (census: 2 role rows, 8 steps, 0 never | wave1: 9 rows in spec-ship.md)
+COVERED (8)
+  [role] integrator      "pr-text"
+      1.00  ← spec-ship.md#3  integrator "pr-text"
+  [role] integrator      "threads"
+      1.00  ← spec-ship.md#5  integrator "threads"
+  [step] orchestrator    "step 6 — after the merge (`S status` compares the merge commit with the record; squash/rebase → `tick.py --redeliver` re-points it; hand off to /spec-release or archive)"
+      0.79  ← spec-ship.md#8  orchestrator "re-pointing the record after a squash-merge"
+  [step] orchestrator    "step 2 — push on the user's yes (preview: remote, branch, the commits going up; run the printed push exactly as printed)"
+      0.76  ← spec-ship.md#1  orchestrator "push on the user's yes"
+  [step] orchestrator    "step 4 — CI read and triage (`S checks <name> [--logs]`: class each red check; `ci-red` evidence + route the fix to /spec-build; a rerun is an outward action)"
+      0.75  ← spec-ship.md#4  orchestrator "CI read and triage"
+  [step] orchestrator    "step 3 — PR draft from the spec's records (`S pr-body --json`; integrator `pr-text`; on yes create the PR, record its URL, commit + push the record)"
+      0.75  ← spec-ship.md#2  orchestrator "PR draft from the spec's records"
+  [step] orchestrator    "owner rulings and fix-round routing (ship never fixes code; must-fix → evidence for /spec-build; `continue` re-enters at `unpushed`)"
+      0.61  ← spec-ship.md#6  orchestrator "owner rulings (ship.py rule)"
+  [step] orchestrator    "step 5 — review threads (`S comments <name> --json` → integrator `threads` → record rulings (`S rule`) → show every draft reply → post only on per-reply yes; never resolve threads)"
+      0.48  WEAK  ← spec-ship.md#2  orchestrator "PR draft from the spec's records"
+MISSING (2)
+  [step] orchestrator    "status — enter at the stage `S status <name>` names (the table derives the stage; nothing else decides)"
+      nearest below threshold: 0.21  spec-ship.md#0 orchestrator "preflight and status (stage entry)"
+  [step] orchestrator    "step 1 — preflight (`S preflight <name>`: delivered, on this branch, tree clean, not the default branch; refusal = stop)"
+      nearest below threshold: 0.28  spec-ship.md#0 orchestrator "preflight and status (stage entry)"
+EXTRA (1) — Wave 1 rows matching no census row
+  spec-ship.md#0  orchestrator    "preflight and status (stage entry)"
+      nearest census (same skill, this unit — below threshold): [step] spec-ship/orchestrator "step 1 — preflight (`S preflight <name>`: delivered, on this branch, tree clean, not the default branch; refusal = stop)" (0.28)
+      nearest census (other skill): [step] spec-build/orchestrator "preflight (`audit.py preflight` — GO / NO-GO; a NO-GO is the user's to settle before any developer is spawned)" (0.55)
+MERGED COVERAGE — one Wave 1 row is the best match of several census rows:
+  spec-ship.md#2 covers 2: "step 3 — PR draft from the spec's records (`S pr-body --json`; integrat; "step 5 — review threads (`S comments <name> --json` → integrator `threa
+
+== spec-release  (census: 1 role rows, 9 steps, 0 never | wave1: 8 rows in spec-release.md)
+COVERED (9)
+  [role] release-manager "release notes tightening (one brief, one digest — `section:` / `trace:` / `dropped:` / `watch:` are digest FIELDS, not modes)"
+      0.79  ← spec-release.md#3  release-manager "section tightening + trace + watch"
+  [step] orchestrator    "5. cut on yes 1 (`R cut <v>` plan → yes → `--confirm <tag>`: release commit + annotated tag + record commit)"
+      0.80  ← spec-release.md#5  orchestrator "cut (release commit + annotated tag + record commit) on yes 1"
+  [step] orchestrator    "6. publish on yes 2 (`R publish <tag>` plan → yes → `--confirm <tag>`: pushes + the GitHub release)"
+      0.80  ← spec-release.md#6  orchestrator "publish (branch push + tag push + GitHub release) on yes 2"
+  [step] orchestrator    "2. version — the SemVer bump proposal (`R version`: every version source found and the proposed bump; confirm or override)"
+      0.77  ← spec-release.md#1  orchestrator "version-bump proposal"
+  [step] orchestrator    "4. preflight (`R preflight <v>`: every gate row; a red row stops the run until fixed or ruled)"
+      0.73  ← spec-release.md#4  orchestrator "preflight"
+  [step] orchestrator    "1. collect (`R collect`: the range since the last tag, delivered specs, outside commits, dependency lines, parked items)"
+      0.72  ← spec-release.md#0  orchestrator "collect"
+  [step] orchestrator    "3b. notes around the spawn (`R notes <v> --write` → release manager tightens the section → show it + dropped/watch lines → replace on acceptance → `R notes <v> --check`)"
+      0.60  ← spec-release.md#2  orchestrator "notes step around the spawn (bump/notes --write, show digest, replace, --check)"
+  [step] orchestrator    "3a. bump (`R bump <v> --write`: every kept version source reads <v>)"
+      0.48  WEAK  ← spec-release.md#1  orchestrator "version-bump proposal"
+  [step] orchestrator    "7. verify (`R verify <tag>` → the human runs the checklist → `--outcome pass|fail --write`)"
+      0.45  WEAK  ← spec-release.md#7  orchestrator "verify and the post-release checklist"
+MISSING (1)
+  [step] orchestrator    "status — `R status` names the next step from the current state (every invocation re-derives it)"
+EXTRA (0) — Wave 1 rows matching no census row
+MERGED COVERAGE — one Wave 1 row is the best match of several census rows:
+  spec-release.md#1 covers 2: "2. version — the SemVer bump proposal (`R version`: every version sourc; "3a. bump (`R bump <v> --write`: every kept version source reads <v>)"
+
+TOTALS  covered 84 (WEAK 13, GENERIC 3) | missing 36 | extra 9 | never-scored 1 | unproven 0 | wave1 rows 78
+coverage over census rows with a Wave 1 report: 84/120 = 70%  (role×lens units: see per-skill COVERED/MISSING [role] lines)
