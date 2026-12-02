@@ -1159,5 +1159,37 @@ class VerifyAndStatusTests(unittest.TestCase):
         self.assertIn(f"next: verify {tag}", r.stdout)
 
 
+class ReleaseManagerPayloadContractTests(unittest.TestCase):
+    """The release-manager brief assignment and payload header pair
+    (D-009): spec-release ships no payload builder, so contracts/run.md
+    and agents/release-manager.md ## Inputs are the sole carriers."""
+
+    def test_release_manager_brief_and_payload_pair_are_pinned(self):
+        skill = REPO_ROOT / "skills" / "spec-release"
+        brief = (skill / "agents" / "release-manager.md").read_text(
+            encoding="utf-8")
+        fm = brief.split("---", 2)[1]
+        self.assertIn("\nmodel: inherit\n", fm)
+        self.assertIn("\nmodel-step: step-up\n", fm)
+        self.assertIn("\neffort: high\n", fm)
+
+        inputs = brief.split("## Inputs (the payload)\n", 1)[1].split(
+            "\n## ", 1)[0]
+        first_bullet = inputs.strip().splitlines()[0]
+        self.assertIn("- Model step: step-up", first_bullet)
+        self.assertIn("- Reasoning effort: high", first_bullet)
+        self.assertLess(inputs.index("- Model step: step-up"),
+                        inputs.index("`facts`"))
+
+        contract = (skill / "contracts" / "run.md").read_text(
+            encoding="utf-8")
+        section = contract.split("## The release manager\n", 1)[1].split(
+            "\n## ", 1)[0]
+        self.assertIn("- Model step: step-up", section)
+        self.assertIn("- Reasoning effort: high", section)
+        self.assertLess(section.index("- Model step: step-up"),
+                        section.index("collect JSON"))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

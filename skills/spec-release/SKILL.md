@@ -12,7 +12,7 @@ description: >-
   deploys.
 metadata:
   owner: platform-core
-  version: "0.2.0"
+  version: "0.3.0"
 ---
 
 # spec-release — merged, delivered work → a tagged, published release
@@ -106,4 +106,5 @@ covers. `protocol/release-protocol.md` — the shared rules every role
 follows. `templates/changelog-section.md`, `templates/changelog.md`,
 `templates/release-notes.md` — what the script renders. `decisions/` —
 ADRs; `evals/cases.md` — live-eval cases; `observations/open-items.md`
-— known gaps.
+— known gaps. Model steps and reasoning effort for spawned payloads
+are defined in `references/model-steps.md`.

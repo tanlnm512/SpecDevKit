@@ -11,6 +11,7 @@ description: >-
   owned, matching burndown). At Effort: standard one spawn carries tech
   then plan. Spawned only by the spec-design orchestrator.
 model: inherit
+effort: high
 tools: Read, Grep, Glob, Bash, Write, Edit
 disallowedTools:
   - Agent

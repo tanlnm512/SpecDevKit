@@ -834,10 +834,22 @@ class Gate006WaveAndFixRoundTests(unittest.TestCase):
                     self.assertEqual(
                         "— fix round 4: runs one model step above the "
                         "developer brief's model" in emitted, stepped)
-                    if not stepped:
-                        continue
                     header = text.split("## Input payload", 1)[0]
                     self.assertIn("- skill_dir: ", header)
+                    self.assertIn("- Reasoning effort: high\n", header)
+                    if not stepped:
+                        self.assertIn(
+                            "- Model step: standard\n- Reasoning effort: high\n",
+                            header)
+                        self.assertNotIn("- Model step: step-up\n", header)
+                        continue
+                    self.assertIn(
+                        "- Model step: step-up\n- Reasoning effort: high\n",
+                        header)
+                    self.assertLess(header.index("- skill_dir: "),
+                                    header.index("- Model step: step-up"))
+                    self.assertLess(header.index("- Reasoning effort: high"),
+                                    header.index(model_line))
                     self.assertIn(model_line, header)
                     self.assertIn("- Rounds: four rounds spawn, the fifth "
                                   "failure stops — this is round 4", text)
@@ -1172,7 +1184,15 @@ class Gate009HeadlessExecuteTests(unittest.TestCase):
                       tel=self.tel)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual(models.read_text(encoding="utf-8").split(),
-                         ["sonnet+1"], r.stdout + r.stderr)
+                         ["inherit+1"], r.stdout + r.stderr)
+        step_rows = [json.loads(ln) for ln in (
+            stepping / "runs" / "ledger.jsonl"
+        ).read_text(encoding="utf-8").splitlines()]
+        for ev in ("wave", "claim"):
+            row = next(r for r in step_rows if r["event"] == ev)
+            self.assertEqual(
+                (row["model"], row["model_step"], row["reasoning_effort"]),
+                ("inherit", "step-up", "high"))
 
         # every other round takes the brief's own model
         first = hand_docset(self._tmp / "first", "approved")
@@ -1183,7 +1203,15 @@ class Gate009HeadlessExecuteTests(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("AWAITING HUMAN: tick-commit", r.stdout)
         self.assertEqual(models.read_text(encoding="utf-8").split(),
-                         ["sonnet", "sonnet"], r.stdout + r.stderr)
+                         ["inherit", "inherit"], r.stdout + r.stderr)
+        first_rows = [json.loads(ln) for ln in (
+            first / "runs" / "ledger.jsonl"
+        ).read_text(encoding="utf-8").splitlines()]
+        for ev in ("wave", "claim"):
+            row = next(r for r in first_rows if r["event"] == ev)
+            self.assertEqual(
+                (row["model"], row["model_step"], row["reasoning_effort"]),
+                ("inherit", "standard", "high"))
 
     def test_a_fix_round_lands_from_a_headless_wave(self):
         # nobody is there to write a --resolution: the landing closes the
@@ -1330,7 +1358,9 @@ class Gate011RunLedgerTests(unittest.TestCase):
             "wave": 4, "node": "execute", "role": "implementer",
             "lens": "build", "stem": "implementer-T001",
             "payload": hashlib.sha256(payload.read_bytes()).hexdigest()[:12],
-            "input": fingerprint, "model": "sonnet", "harness": "zcode"})
+            "input": fingerprint, "model": "inherit",
+            "model_step": "standard", "reasoning_effort": "high",
+            "harness": "zcode"})
 
     def test_a_run_opens_and_closes_the_ledger_with_its_stop_reason(self):
         r = run_graph(self.spec, "--span", "execute", "--run",
@@ -1392,8 +1422,10 @@ class Gate011RunLedgerTests(unittest.TestCase):
             for row in (claim, digest):
                 self.assertEqual(
                     (row["run"], row["payload"], row["model"],
+                     row["model_step"], row["reasoning_effort"],
                      row["harness"]),
-                    ("r-head", wave["payload"], "sonnet", "zcode"))
+                    ("r-head", wave["payload"], "inherit", "standard", "high",
+                     "zcode"))
             self.assertEqual(
                 (land["digest"], land["outcome"], land["run"]),
                 (digest["digest"], "implemented", "r-head"))
@@ -1402,7 +1434,7 @@ class Gate011RunLedgerTests(unittest.TestCase):
             self.assertEqual(text.count("provenance:"), 1)
             self.assertEqual(text.splitlines()[-1], (
                 f"provenance: run r-head · role implementer · lens build · "
-                f"model sonnet · harness zcode · payload {wave['payload']} · "
+                f"model inherit · harness zcode · payload {wave['payload']} · "
                 f"input {wave['input']} · recorded {digest['ts']} · "
                 f"tools-reported {HAND_REPORTED}"))
 
@@ -1416,9 +1448,10 @@ class Gate011RunLedgerTests(unittest.TestCase):
             digest = next(row for row in rows if row["event"] == "digest"
                           and row.get("task") == tid)
             self.assertIn(
-                f"| {tid} | 4 | r-head | implementer | build | sonnet "
-                f"| zcode | {wave['payload']} | {wave['input']} | "
-                f"{digest['digest']} | implemented |", section)
+                f"| {tid} | 4 | r-head | implementer | build | inherit "
+                f"| standard | high | zcode | {wave['payload']} | "
+                f"{wave['input']} | {digest['digest']} | implemented |",
+                section)
 
     def test_a_hand_written_digest_is_swept_before_every_read(self):
         # each mode that touches the spec sweeps first: a hand-written
@@ -1501,9 +1534,9 @@ class Gate011RunLedgerTests(unittest.TestCase):
         section = provenance_section(
             retro.retro(lone, "handbuilt", lone.parent))
         self.assertEqual(section.splitlines()[:3], [
-            "| Task / stem | Wave | Run | Role | Lens | Model | Harness | "
-            "Payload | Input | Digest | Outcome |",
-            "|" + "---|" * 12,
+            "| Task / stem | Wave | Run | Role | Lens | Model | Model step | "
+            "Reasoning effort | Harness | Payload | Input | Digest | Outcome |",
+            "|" + "---|" * 13,
             "Ledger: 0 digest(s) recorded, 1 malformed."])
 
 

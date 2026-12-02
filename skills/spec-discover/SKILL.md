@@ -13,7 +13,7 @@ description: >-
   <name>" — that is spec-define).
 metadata:
   owner: platform-core
-  version: "0.2.0"
+  version: "0.3.0"
 ---
 
 # spec-discover — five-stage idea pressure-testing (before the spec exists)
@@ -94,8 +94,10 @@ the external grounding: prior art and competing tools on GitHub
 sources. Format: one finding per line, at most 8 lines,
 `<finding> — <url> (accessed <YYYY-MM-DD>)`; budget about ten
 searches or fetches. A neutral researcher subagent gathers it where
-the harness can spawn one, the session itself otherwise — never a
-lens seat. For an internal or confidential idea, skip the web
+the harness can spawn one — the `spec-researcher` type where
+registered, otherwise a generic spawn leading with the
+`agents/researcher.md` body (frontmatter stripped, byte-verbatim) —
+the session itself otherwise; never a lens seat. For an internal or confidential idea, skip the web
 research and say so in the pack ("no external search run —
 internal idea"). A failed gather is named as such; the lenses then
 treat every external claim as an assumption.
@@ -230,7 +232,8 @@ prose.
 Stages 1, 3, 4 and 5 are ALWAYS the session's: a spawned job has no
 user-turn primitive, and a stop is not a question. A lens section or
 brief that fails to read degrades to its inline mission line,
-logged — never a skipped lens.
+logged — never a skipped lens. Model steps and reasoning effort for
+spawned payloads are defined in `references/model-steps.md`.
 
 ## Operator rules
 

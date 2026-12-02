@@ -10,6 +10,8 @@ description: >-
   mechanical gate owns those). Spawn from the spec-review skill — you
   hold no shell, so it hands you the diff as a file.
 model: inherit
+model-step: step-up
+effort: high
 tools: Read, Grep, Glob
 disallowedTools:
   - Write

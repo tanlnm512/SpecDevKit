@@ -1001,8 +1001,9 @@ LINE = ("provenance: run {run} · role implementer · lens {lens} · "
         "input {input} · recorded {ts} · tools-reported " + REPORTED + "\n")
 UNJOINED = dict(run="none", lens="none", model="none", payload="none",
                 input="none", harness="unknown")
-REQUEST = dict(run="r-ab12", lens="build", model="sonnet", harness="zcode",
-               payload="3fa9c21d4e5b", input="9b8c7d6e5f4a")
+REQUEST = dict(run="r-ab12", lens="build", model="inherit",
+               model_step="standard", reasoning_effort="high",
+               harness="zcode", payload="3fa9c21d4e5b", input="9b8c7d6e5f4a")
 
 
 def sha12(text: str) -> str:
@@ -1063,11 +1064,28 @@ class RunLedgerTests(unittest.TestCase):
                 "skill": "spec-build", "event": "claim", "run": "r-ab12",
                 "wave": 4, "task": tid, "role": "implementer",
                 "lens": "build", "stem": f"implementer-{tid}",
-                "payload": sha12("payload\n"), "model": "sonnet",
+                "payload": sha12("payload\n"), "model": "inherit",
+                "model_step": "standard", "reasoning_effort": "high",
                 "harness": "claude-code"})
         self.assertEqual(list(rows[0]), [
             "ts", "skill", "event", "run", "wave", "task", "role", "lens",
-            "stem", "payload", "model", "harness", "prev"])
+            "stem", "payload", "model", "model_step", "reasoning_effort",
+            "harness", "prev"])
+
+        # when a wave row recorded the payload file, claim reads model_step
+        # and reasoning_effort from that wave row rather than the brief default
+        stepped = hand_fixture(self._tmp, "stepped-claim")
+        specstate.ledger_event(stepped, specstate.ledger_row(
+            "spec-build", "wave", run="r-ab12", wave=4, node="execute",
+            role="implementer", lens="build", stem="implementer-T001",
+            payload=sha12("payload\n"), input="9b8c7d6e5f4a", model="inherit",
+            model_step="step-up", reasoning_effort="medium", harness="zcode"))
+        self.claim(stepped, "T001", harness="zcode")
+        claim_row = [r for r in self.rows(stepped) if r["event"] == "claim"][0]
+        self.assertEqual(
+            (claim_row["model"], claim_row["model_step"],
+             claim_row["reasoning_effort"]),
+            ("inherit", "step-up", "medium"))
 
         # ungiven, the harness is `unknown`; the flag is claim's alone
         spec = hand_fixture(self._tmp, "unknown")

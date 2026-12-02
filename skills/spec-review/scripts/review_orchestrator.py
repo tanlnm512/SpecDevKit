@@ -1610,9 +1610,17 @@ def _next_stage(saved: list[str], data: dict[str, dict]) -> str | None:
     """The first skeleton slot with no save. Lenses: fast mode (the
     saved scope's `fast_mode_default`) runs one general lens, full mode
     runs every LENSES lens — the lens set is the mode's, never the
-    saved subset. Confirm slots come from the saved crosslens data's
-    kept ids. None means the skeleton is exhausted — continue from the
-    saved data (the fix loop's rounds are the orchestrator's count)."""
+    saved subset. The fast skeleton still reserves the `triage-general`
+    and `crosslens` slots — one STAGES vocabulary serves both modes —
+    but in fast mode they are placeholders (D-034): a fast run spawns
+    no triage editor and runs no cross-lens pass (the general
+    reviewer's findings confirm inline), so the session skips both
+    spawns and saves their placeholder stage data only to advance this
+    skeleton. Confirm slots come from the saved crosslens data's kept
+    ids — a fast run's placeholder crosslens save carries none, so
+    confirmation stays inline. None means the skeleton is exhausted —
+    continue from the saved data (the fix loop's rounds are the
+    orchestrator's count)."""
     scope_data = (data.get("scope", {}) or {}).get("data") or {}
     if scope_data.get("fast_mode_default"):
         lenses = ["general"]
@@ -2316,6 +2324,42 @@ ASK_RENDERERS = {
     "verify": _verify_ask, "fix-review": _fix_review_ask, "loop-final": _loop_final_ask,
 }
 
+# Quality-first model-step and reasoning-effort assignment per ask kind and,
+# for `review` / `review-project`, per `ctx["lens"]["label"]` (D-032). Every
+# rendered ask carries the universal pair on lines 2-3, right below TOOLS_ASK.
+ASK_STEPS = {
+    "scout": ("economy", "medium"),
+    "review": ("standard", "high"),
+    "review-project": ("standard", "high"),
+    "triage": ("step-up", "high"),
+    "triage-project": ("step-up", "high"),
+    "cross-lens": ("standard", "medium"),
+    "confirm": ("standard", "high"),
+    "confirm-project": ("standard", "high"),
+    "final": ("step-up", "high"),
+    "final-project": ("step-up", "high"),
+    "fixer": ("standard", "high"),
+    "verify": ("standard", "high"),
+    "fix-review": ("step-up", "high"),
+    "loop-final": ("step-up", "high"),
+}
+
+REVIEW_LENS_STEPS = {
+    "correctness": ("step-up", "high"),
+    "security": ("step-up", "high"),
+    "quality": ("standard", "high"),
+    "general": ("step-up", "high"),
+}
+
+
+def _ask_step_effort(kind, ctx):
+    if kind in ("review", "review-project"):
+        lens = ctx.get("lens") if isinstance(ctx, dict) else None
+        label = lens.get("label") if isinstance(lens, dict) else None
+        if label in REVIEW_LENS_STEPS:
+            return REVIEW_LENS_STEPS[label]
+    return ASK_STEPS[kind]
+
 
 def cmd_systems(_a):
     try:
@@ -2331,9 +2375,14 @@ def _render_ask(kind, ctx):
     if renderer is None:
         raise ValueError(f"unknown ask kind: {kind}")
     try:
-        return TOOLS_ASK + renderer(ctx)
+        body = renderer(ctx)
     except NoRunFolder:
         raise NoRunFolder(kind) from None
+    step, effort = _ask_step_effort(kind, ctx)
+    return (TOOLS_ASK
+            + f"- Model step: {step}\n"
+            + f"- Reasoning effort: {effort}\n"
+            + body)
 
 
 def cmd_ask(a):

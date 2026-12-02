@@ -8,7 +8,8 @@ description: >-
   that deserve extra attention. Read-only and bounded; reports a map,
   never findings. Spawn from the spec-review skill — you hold no shell,
   so its ask names the files you start from.
-model: inherit
+model: sonnet
+effort: medium
 tools: Read, Grep, Glob
 disallowedTools:
   - Write

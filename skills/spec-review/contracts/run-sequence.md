@@ -124,9 +124,17 @@ reply of that role is handed over with — the brief the spawn ran on:
 **Mode** — `auto` (default) is `fast` when scope's
 `fast_mode_default` holds (≤ 400 added lines and ≤ 5 files), else
 `full`. `full`: the three lens spawns, per-lens triage, cross-lens
-pass, one independent confirmer per kept finding. `fast`: one general
-reviewer and inline confirmation, so every finding is `unconfirmed
-(self-checked)`. Without subagent dispatch every mode confirms inline.
+pass, one independent confirmer per kept finding. Confirm in **batches
+of at most 5 findings** (D-033): one message per batch, one fresh
+confirmer per finding, in kept order, starting the next batch only
+once the last has answered; a `confirm-<F-id>` stage is saved per
+finding as before. `fast`: one general reviewer and inline
+confirmation, so every finding is `unconfirmed (self-checked)` —
+**no triage spawn and no cross-lens pass** (D-034): the two resume
+slots a fast run reserves, `triage-general` and `crosslens`, are
+placeholders the session skips — no spawn, no dedupe; their stage
+data is saved only so the resume skeleton advances. Without subagent
+dispatch every mode confirms inline.
 
 **Order**:
 
@@ -145,8 +153,9 @@ reviewer and inline confirmation, so every finding is `unconfirmed
 4. The review wave (`batch`; project mode: every lens × every part);
    `run-save --stage review-<lens>` per lens result.
 5. Triage per lens (`run-save --stage triage-<lens>`) → cross-lens
-   (`run-save --stage crosslens`) → confirm each kept finding
-   (`run-save --stage confirm-<F-id>` each).
+   (`run-save --stage crosslens`) → confirm each kept finding, in
+   batches of at most 5 per message in kept order (`run-save --stage
+   confirm-<F-id>` each).
 6. The final ask → `report --kind review` (`run-save --stage
    assessment` for the assessment, `--stage report` for the report).
    `backlog_offer` present (the repo keeps `specs/BACKLOG.md`) →
@@ -155,7 +164,10 @@ reviewer and inline confirmation, so every finding is `unconfirmed
 7. Fix loop, per round n: `run-save --stage fix-<n>-snapshot` →
    fixer → `fix-<n>-check` → `fix-<n>-gate` → verify each finding
    (`fix-<n>-verify`) → fix-review (`fix-<n>-review`) → next round;
-   then `loop-final` → `report --kind fix`.
+   then `loop-final` → `report --kind fix`. A fix-review finding is
+   **not confirmed** before the next round (D-034): it enters
+   `tracked` as `fix-review-N` with `fix: pending`, and the next
+   round's fixer acts on it; the report labels it `unconfirmed`.
 8. pr mode with `previous_ref`: `git checkout <previous_ref>` once the
    report is out, or tell the user the PR head is still checked out.
 
@@ -165,5 +177,7 @@ diff moved; start a new run (or continue from the saved report with
 fix_from). A match returns `completed`, `next` and every saved stage's
 `data`: re-fetch `systems`, then continue AT `next` — re-running no
 saved stage, `run-save`-ing each result from there as in the order
-above. The saved data goes back to the orchestrator only; asks are
+above. When `next` lands in confirmation, batch the remaining unsaved
+kept findings at most 5 per message in kept order, just as a fresh run
+does. The saved data goes back to the orchestrator only; asks are
 rebuilt through `ask` exactly as a fresh run builds them.

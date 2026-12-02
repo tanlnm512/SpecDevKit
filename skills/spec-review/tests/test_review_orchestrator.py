@@ -845,6 +845,104 @@ class AskRenderingTests(unittest.TestCase):
         self.assertEqual([ask.splitlines()[0] for ask in asks],
                          [ask_line] * len(asks))
 
+    def test_every_ask_carries_its_model_step_and_reasoning_effort_on_lines_2_and_3(self):
+        # D-032: every ask carries the universal payload pair on lines 2-3
+        # directly below TOOLS_ASK, keyed by ask kind and (for review /
+        # review-project) by ctx["lens"]["label"].
+        ask_line = ("The first line of your reply is `tools: <the tools you "
+                    "actually hold, comma-separated>`.")
+        expected_by_kind = {
+            "scout": ("economy", "medium"),
+            "triage": ("step-up", "high"),
+            "triage-project": ("step-up", "high"),
+            "cross-lens": ("standard", "medium"),
+            "confirm": ("standard", "high"),
+            "confirm-project": ("standard", "high"),
+            "final": ("step-up", "high"),
+            "final-project": ("step-up", "high"),
+            "fixer": ("standard", "high"),
+            "verify": ("standard", "high"),
+            "fix-review": ("step-up", "high"),
+            "loop-final": ("step-up", "high"),
+        }
+        expected_by_lens = {
+            "correctness": ("step-up", "high"),
+            "security": ("step-up", "high"),
+            "quality": ("standard", "high"),
+            "general": ("step-up", "high"),
+        }
+
+        def check_pair(ask, step, effort):
+            lines = ask.splitlines()
+            self.assertEqual(lines[0], ask_line)
+            self.assertEqual(lines[1], f"- Model step: {step}")
+            self.assertEqual(lines[2], f"- Reasoning effort: {effort}")
+            self.assertTrue(lines[3].strip(), lines[:4])
+            self.assertEqual(ask.count("- Model step: "), 1)
+            self.assertEqual(ask.count("- Reasoning effort: "), 1)
+
+        seen_non_review = set()
+        for kind, ctx in ASK_CASES:
+            if kind in ("review", "review-project"):
+                # ASK_CASES omits lens.label: unlabelled review asks fall back
+                # to standard / high rather than crashing or guessing step-up.
+                with self.subTest(kind=kind, lens=None):
+                    check_pair(self._oracle(kind, ctx), "standard", "high")
+                continue
+            seen_non_review.add(kind)
+            step, effort = expected_by_kind[kind]
+            with self.subTest(kind=kind, project=ctx.get("project"), round=ctx.get("round")):
+                check_pair(self._oracle(kind, ctx), step, effort)
+        self.assertEqual(seen_non_review, set(expected_by_kind))
+
+        review_base = next(c for k, c in ASK_CASES if k == "review")
+        project_base = next(c for k, c in ASK_CASES if k == "review-project")
+        for kind, base_ctx in (("review", review_base), ("review-project", project_base)):
+            for label, (step, effort) in expected_by_lens.items():
+                ctx = {**base_ctx, "lens": {"label": label, "focus": f"{label} focus."}}
+                with self.subTest(kind=kind, lens=label):
+                    check_pair(self._oracle(kind, ctx), step, effort)
+            with self.subTest(kind=kind, lens="unmapped"):
+                ctx = {**base_ctx, "lens": {"label": "custom", "focus": "custom focus."}}
+                check_pair(self._oracle(kind, ctx), "standard", "high")
+
+        # batch mode carries the exact same lines 1-3 per item
+        batch_items = [
+            ("scout", ASK_CASES[0][1], ("economy", "medium")),
+            ("review", {**review_base, "lens": {"label": "correctness", "focus": "f."}},
+             ("step-up", "high")),
+            ("review", {**review_base, "lens": {"label": "quality", "focus": "f."}},
+             ("standard", "high")),
+            ("review", {**review_base, "lens": {"label": "general", "focus": "f."}},
+             ("step-up", "high")),
+            ("triage", next(c for k, c in ASK_CASES if k == "triage"), ("step-up", "high")),
+            ("cross-lens", next(c for k, c in ASK_CASES if k == "cross-lens"),
+             ("standard", "medium")),
+            ("fix-review", next(c for k, c in ASK_CASES if k == "fix-review"),
+             ("step-up", "high")),
+        ]
+        asks = ok(["ask", "--kind", "batch", "--ctx", json.dumps(
+            {"batch": [{"kind": k, "ctx": c} for k, c, _ in batch_items]})])["asks"]
+        for ask, (kind, _, (step, effort)) in zip(asks, batch_items):
+            with self.subTest(batch_kind=kind, step=step, effort=effort):
+                check_pair(ask, step, effort)
+
+    def test_ask_steps_table_covers_every_renderer_and_lens(self):
+        import importlib.util
+        sys.path.insert(0, str(SCRIPT.parent))
+        spec = importlib.util.spec_from_file_location("review_orchestrator_steps", SCRIPT)
+        ro = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(ro)
+        self.assertEqual(set(ro.ASK_STEPS), set(ro.ASK_RENDERERS))
+        self.assertEqual(set(ro.REVIEW_LENS_STEPS),
+                         {l["label"] for l in ro.LENSES} | {ro.GENERAL["label"]})
+        valid_steps = {"economy", "standard", "step-up"}
+        valid_efforts = {"low", "medium", "high"}
+        for name, (step, effort) in [*ro.ASK_STEPS.items(), *ro.REVIEW_LENS_STEPS.items()]:
+            with self.subTest(entry=name):
+                self.assertIn(step, valid_steps)
+                self.assertIn(effort, valid_efforts)
+
     def test_review_ask_carries_untracked_files_and_severity_ladder(self):
         ask = self._oracle("review", {**ASK_CASES[2][1], "untracked": ["src/new.py"]})
         self.assertIn("untracked files, which the diff file does not show", ask)
@@ -1023,6 +1121,18 @@ class JudgeBriefTests(unittest.TestCase):
                     self.assertTrue(d["ask"])
 
     def test_reader_briefs_grant_files_only(self):
+        # D-035: every reader inherits except scout (`sonnet`); correctness
+        # and security carry `model-step: step-up`; scout runs at `effort:
+        # medium` and every other brief runs at `effort: high`.
+        expected_grammar = {
+            "spec-review-scout.md": ("sonnet", None, "medium"),
+            "spec-review-correctness.md": ("inherit", "step-up", "high"),
+            "spec-review-security.md": ("inherit", "step-up", "high"),
+            "spec-review-quality.md": ("inherit", None, "high"),
+            "spec-review-confirmer.md": ("inherit", None, "high"),
+            "spec-review-verifier.md": ("inherit", None, "high"),
+            "spec-review-fixer.md": ("inherit", None, "high"),
+        }
         head = {}
         for brief in READER_BRIEFS:
             with self.subTest(brief=brief):
@@ -1030,7 +1140,13 @@ class JudgeBriefTests(unittest.TestCase):
                 self.assertTrue(head[brief].startswith("---\n"))
                 self.assertRegex(head[brief], r"(?m)^name: " + re.escape(brief[:-3]) + r"$")
                 self.assertRegex(head[brief], r"(?m)^description:")
-                self.assertRegex(head[brief], r"(?m)^model: inherit$")
+                model, step, effort = expected_grammar[brief]
+                self.assertRegex(head[brief], r"(?m)^model: " + re.escape(model) + r"$")
+                if step:
+                    self.assertRegex(head[brief], r"(?m)^model-step: " + re.escape(step) + r"$")
+                else:
+                    self.assertNotRegex(head[brief], r"(?m)^model-step:")
+                self.assertRegex(head[brief], r"(?m)^effort: " + re.escape(effort) + r"$")
                 self.assertRegex(head[brief], r"(?m)^tools: Read, Grep, Glob$")
                 for tool in ("Bash", "Write", "Edit"):
                     self.assertRegex(head[brief], r"(?m)^  - " + tool + r"$")
@@ -1038,6 +1154,9 @@ class JudgeBriefTests(unittest.TestCase):
         shipped = sorted(p.name for p in AGENTS_DIR.glob("spec-review-*.md"))
         self.assertEqual(shipped, sorted(READER_BRIEFS + ("spec-review-fixer.md",)))
         fixer = (AGENTS_DIR / "spec-review-fixer.md").read_text(encoding="utf-8").split("\n---\n", 1)[0]
+        self.assertRegex(fixer, r"(?m)^model: inherit$")
+        self.assertNotRegex(fixer, r"(?m)^model-step:")
+        self.assertRegex(fixer, r"(?m)^effort: high$")
         self.assertRegex(fixer, r"(?m)^tools: Read, Grep, Glob, Bash, Write, Edit$")
 
     def test_unreadable_brief_is_an_error_never_an_inline_fallback(self):
@@ -1282,6 +1401,79 @@ class RunFolderTests(unittest.TestCase):
         self.assertEqual(expanded, list(ro.STAGES),
                          "run-sequence.md's stage order drifted from the "
                          "oracle's STAGES tuple")
+
+
+class ConfirmerBatchingContractTests(unittest.TestCase):
+    """Confirmer fan-out is bounded at 5 per message (spec-review D-033):
+    pinned in contracts/run-sequence.md (§ Mode, Order step 5, § Resume)
+    and mirrored concisely in SKILL.md, with kept order preserved and no
+    special 'above 20' threshold."""
+
+    def test_run_sequence_pins_confirmer_batches_of_five(self):
+        root = Path(__file__).resolve().parent.parent
+        md = (root / "contracts" / "run-sequence.md").read_text(encoding="utf-8")
+
+        mode_match = re.search(
+            r"^\*\*Mode\*\* — .*?(?=\n\n\*\*Order\*\*:)", md, re.S | re.M)
+        self.assertIsNotNone(mode_match, "run-sequence.md lost its Mode paragraph")
+        mode_flat = re.sub(r"\s+", " ", mode_match.group(0))
+        for token in ("batches of at most 5 findings",
+                      "one message per batch",
+                      "in kept order",
+                      "confirm-<F-id>"):
+            self.assertIn(token, mode_flat)
+        self.assertNotIn("above 20", mode_flat.lower())
+
+        step5_match = re.search(r"^5\. .*?(?=\n6\. )", md, re.S | re.M)
+        self.assertIsNotNone(step5_match, "run-sequence.md lost Order step 5")
+        step5_flat = re.sub(r"\s+", " ", step5_match.group(0))
+        self.assertIn("at most 5 per message", step5_flat)
+        self.assertIn("in kept order", step5_flat)
+
+        resume_match = re.search(
+            r"^\*\*Resume\*\* \(a session killed mid-run\):.*\Z", md, re.S | re.M)
+        self.assertIsNotNone(resume_match, "run-sequence.md lost its Resume section")
+        resume_flat = re.sub(r"\s+", " ", resume_match.group(0))
+        self.assertIn("at most 5 per message", resume_flat)
+        self.assertIn("in kept order", resume_flat)
+
+    def test_skill_md_mirrors_confirmer_batch_cap(self):
+        root = Path(__file__).resolve().parent.parent
+        skill = (root / "SKILL.md").read_text(encoding="utf-8")
+        flat = re.sub(r"\s+", " ", skill)
+        self.assertIn("batches of ≤ 5", flat)
+        self.assertNotIn("D-033", skill)
+
+
+class CarrierFactsContractTests(unittest.TestCase):
+    """The two review carrier facts (spec-review D-034): fast mode runs
+    no triage spawn and no cross-lens pass — the resume slots it
+    reserves are placeholders — and a fix-review finding enters
+    tracked unconfirmed as `fix-review-N` with `fix: pending`, for the
+    next round's fixer to act on."""
+
+    def test_run_sequence_states_the_fast_mode_placeholders(self):
+        root = Path(__file__).resolve().parent.parent
+        md = (root / "contracts" / "run-sequence.md").read_text(encoding="utf-8")
+        mode_match = re.search(
+            r"^\*\*Mode\*\* — .*?(?=\n\n\*\*Order\*\*:)", md, re.S | re.M)
+        self.assertIsNotNone(mode_match, "run-sequence.md lost its Mode paragraph")
+        mode_flat = re.sub(r"\s+", " ", mode_match.group(0))
+        for token in ("no triage spawn and no cross-lens pass",
+                      "placeholders the session skips",
+                      "triage-general",
+                      "crosslens"):
+            self.assertIn(token, mode_flat)
+
+    def test_run_sequence_states_the_fix_review_carrier_fact(self):
+        root = Path(__file__).resolve().parent.parent
+        md = (root / "contracts" / "run-sequence.md").read_text(encoding="utf-8")
+        step7_match = re.search(r"^7\. .*?(?=\n8\. )", md, re.S | re.M)
+        self.assertIsNotNone(step7_match, "run-sequence.md lost Order step 7")
+        step7_flat = re.sub(r"\s+", " ", step7_match.group(0))
+        for token in ("not confirmed", "fix-review-N", "fix: pending",
+                      "next round's fixer acts on it", "unconfirmed"):
+            self.assertIn(token, step7_flat)
 
 
 if __name__ == "__main__":

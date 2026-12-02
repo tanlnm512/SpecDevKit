@@ -1816,6 +1816,8 @@ class Exec007MaxWavesTests(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(r.stdout.count("== wave"), 1)
         self.assertIn("wave emitted — spawn these payloads", r.stdout)
+        self.assertIn("at most 5 per message (1 message(s);", r.stdout)
+        self.assertIn("then re-run after the last message", r.stdout)
         self.assertNotIn("no doc-state change", r.stdout)
         self.assertIn("(role: tech, node: tech) — agent type "
                       "spec-architect", r.stdout)
@@ -3073,7 +3075,14 @@ class RunLedgerTests(unittest.TestCase):
                 "wave": 1, "node": stem, "role": stem, "lens": lens,
                 "stem": stem, "payload": hashlib.sha256(payload.read_bytes())
                 .hexdigest()[:12],
-                "input": fingerprint, "model": "inherit", "harness": "zcode"})
+                "input": fingerprint, "model": "inherit",
+                "model_step": "standard", "reasoning_effort": "high",
+                "harness": "zcode"})
+            self.assertEqual(list(row), [
+                "ts", "skill", "event", "run", "wave", "node", "role", "lens",
+                "stem", "payload", "input", "model", "model_step",
+                "reasoning_effort", "harness",
+                *(["prev"] if "prev" in row else [])])
 
     def test_a_run_opens_and_closes_the_ledger_with_its_stop_reason(self):
         r = run_cli(self.spec_dir, "--run", "--run-id", "r-3",
@@ -3121,7 +3130,8 @@ class RunLedgerTests(unittest.TestCase):
             "skill": "spec-design", "event": "digest", "run": "r-1a2b",
             "wave": 1, "role": "tech", "lens": "tech", "stem": "tech",
             "payload": wave["payload"], "input": wave["input"],
-            "model": "inherit", "harness": "zcode",
+            "model": "inherit", "model_step": "standard",
+            "reasoning_effort": "high", "harness": "zcode",
             "digest": hashlib.sha256(TECH_DIGEST.encode()).hexdigest()[:12],
             "tools-reported": "Bash, Edit, Glob, Grep, Read, Write"})
         self.assertEqual(path.read_text(encoding="utf-8"), TECH_DIGEST + (
@@ -3187,7 +3197,9 @@ class RunLedgerTests(unittest.TestCase):
             "skill": "spec-design", "event": "capability_missing",
             "run": "r-1a2b", "wave": 1, "role": "tech", "lens": "tech",
             "stem": "tech", "payload": wave["payload"],
-            "input": wave["input"], "model": "inherit", "harness": "zcode",
+            "input": wave["input"], "model": "inherit",
+            "model_step": "standard", "reasoning_effort": "high",
+            "harness": "zcode",
             "digest": hashlib.sha256(body.encode()).hexdigest()[:12],
             "outcome": "Write or Edit",
             "tools-reported": "Glob, Grep, Read"})
@@ -3643,6 +3655,132 @@ class ClaimRegistryTests(unittest.TestCase):
         finally:
             p.kill()
             p.wait()
+
+
+class PayloadModelStepEffortTests(unittest.TestCase):
+    """Universal `- Model step:` and `- Reasoning effort:` payload pair
+    and `{effort}` runner placeholder (spec-design D-098)."""
+
+    def test_model_steps_table_covers_every_spawn_node(self):
+        expected = {
+            "intent", "research", "constitution", "tech", "design",
+            "plan", "qa", "tasks", "approve", "execute", "tick-commit",
+        }
+        self.assertEqual(set(graph.MODEL_STEPS), expected)
+        self.assertEqual(graph.MODEL_STEPS["intent"], (None, "medium"))
+        self.assertEqual(graph.MODEL_STEPS["constitution"], (None, "medium"))
+
+    def test_build_payload_emits_step_and_effort_after_skill_dir(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            spec_dir = Path(tmp) / "specs" / "demo"
+            spec_dir.mkdir(parents=True)
+            (spec_dir / "spec.md").write_text(
+                "# Spec\n\n**Status**: draft\n", encoding="utf-8")
+            item = graph.repair_item("tech")
+            text = graph.build_payload(item, spec_dir, Path(tmp), wave=1)
+            self.assertIsNotNone(text)
+            header = text.split("## Input payload", 1)[0]
+            self.assertIn("- Model step: standard\n- Reasoning effort: high\n",
+                          header)
+            self.assertLess(header.index("- skill_dir:"),
+                            header.index("- Model step:"))
+            self.assertLess(header.index("- Reasoning effort:"),
+                            header.index(graph.TOOLS_ASK))
+
+    def test_constitution_node_overrides_effort_to_medium(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            spec_dir = Path(tmp) / "specs" / "demo"
+            spec_dir.mkdir(parents=True)
+            item = graph.repair_item("constitution")
+            text = graph.build_payload(item, spec_dir, Path(tmp), wave=1)
+            self.assertIsNotNone(text)
+            header = text.split("## Input payload", 1)[0]
+            self.assertIn("- Model step: standard\n- Reasoning effort: medium\n",
+                          header)
+
+    def test_auditor_and_analyst_nodes_resolve_quality_first_steps(self):
+        # D-100: analyst moved from sonnet to inherit (effort high, with
+        # intent/constitution overridden to medium); auditor carries
+        # model-step: step-up and effort: high.
+        expected = {
+            "research": ("standard", "high"),
+            "constitution": ("standard", "medium"),
+            "tech": ("standard", "high"),
+            "plan": ("standard", "high"),
+            "qa": ("standard", "high"),
+            "tasks": ("standard", "high"),
+            "approve": ("step-up", "high"),
+        }
+        for node, want in expected.items():
+            with self.subTest(node=node):
+                item = graph.repair_item(node)
+                self.assertEqual(graph.payload_step_effort(item), want)
+
+    def test_substitute_replaces_effort_beside_model(self):
+        out = graph.substitute(
+            "run --model {model} --effort {effort} --role {role} {prompt_file}",
+            Path("/tmp/p.md"), "tech", Path("/tmp/s"), Path("/tmp/k"),
+            "inherit", "medium")
+        self.assertEqual(
+            out, "run --model inherit --effort medium --role tech /tmp/p.md")
+
+
+class WaveWidthTests(unittest.TestCase):
+    """WAVE_WIDTH and --wave-width N (spec-design D-102, spec-build D-077):
+    the wave is emitted whole; the emit line names the active width and the
+    message count, 0 lifts the bound, and invalid flag usage is refused."""
+
+    def setUp(self):
+        self._tmp = Path(tempfile.mkdtemp(prefix="wave-width-"))
+        self.addCleanup(shutil.rmtree, self._tmp, ignore_errors=True)
+        self.spec_dir = grounding_fixture(self._tmp)
+
+    def test_default_wave_width_constant_is_five(self):
+        self.assertEqual(graph.specstate.WAVE_WIDTH, 5)
+
+    def test_emit_line_states_default_width_and_message_count(self):
+        r = run_cli(self.spec_dir, "--run")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn(
+            "wave emitted — spawn these payloads at most 5 per message "
+            "(1 message(s);", r.stdout)
+        self.assertIn("then re-run after the last message", r.stdout)
+
+    def test_custom_wave_width_chunks_message_count_without_shrinking_wave(
+            self):
+        # grounding_fixture emits 2 payloads (tech, qa); width 1 -> 2 messages,
+        # while both payloads are still written in the same wave
+        r = run_cli(self.spec_dir, "--run", "--wave-width", "1")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn(
+            "wave emitted — spawn these payloads at most 1 per message "
+            "(2 message(s);", r.stdout)
+        self.assertIn("then re-run after the last message", r.stdout)
+        wave_files = sorted((self.spec_dir / "spawns" / "wave-1").glob("*.md"))
+        self.assertEqual([p.name for p in wave_files], ["qa.md", "tech.md"])
+
+    def test_wave_width_zero_lifts_the_bound(self):
+        r = run_cli(self.spec_dir, "--run", "--wave-width", "0")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn(
+            "wave emitted — spawn these payloads in one message "
+            "(1 message, width unbounded;", r.stdout)
+        self.assertNotIn("at most 0 per message", r.stdout)
+
+    def test_wave_width_refused_without_run_or_below_zero(self):
+        for args in (
+            ["--wave-width", "3"],
+            ["--wave-width", "5"],
+            ["--emit-spawns", "--wave-width", "3"],
+        ):
+            with self.subTest(args=args):
+                r = run_cli(self.spec_dir, *args)
+                self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+                self.assertIn("--wave-width requires --run", r.stderr)
+
+        r = run_cli(self.spec_dir, "--run", "--wave-width", "-1")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("--wave-width must be >= 0", r.stderr)
 
 
 if __name__ == "__main__":

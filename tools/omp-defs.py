@@ -3,7 +3,7 @@
 
 Shared, skill-agnostic tool: every skill under skills/<name>/agents/*.md
 that carries Claude-style frontmatter (name/description/tools/model/
-effort) gets an omp-frontmatter twin, derived by parsing that
+model-step/effort) gets an omp-frontmatter twin, derived by parsing that
 frontmatter directly. No per-skill or per-role table lives in this
 script — adding a second skill's roles needs no edit here, only a new
 `agents/` dir under that skill following the same frontmatter shape.
@@ -24,17 +24,25 @@ Frontmatter derivation (from each source file's own Claude-style block):
   Read/Grep/Glob/Bash/Write/Edit -> lowercase, WebSearch -> web_search;
   Skill/WebFetch/NotebookEdit have no omp tool and are dropped (skills
   load via read skill://…, URLs via read, notebooks have no omp editor).
-- model: `model: inherit` (or absent) => omitted (omp inherits the
-  parent session's model, matching Claude's `model: inherit`
-  semantics). Any other explicit model name (e.g. `model: sonnet`) is
-  the source brief's own signal that this role is a deliberate
-  cost-downgrade from the flagship default — ported to omp's built-in
-  `@smol` role alias (models.md "Role aliases and settings"), the one
-  documented cheap/fast tier every install gets with zero config.
-  Tiering is data-driven: any brief whose `model:` isn't `inherit` gets
-  the mapping, so a new skill's tiering carries over with no edit to this
-  file. `@`-prefixed values must be quoted in YAML.
-- effort: `effort: low` -> `thinking-level: low`; absent -> omitted.
+- model / model-step: read through the kit's brief grammar
+  (tools/brief_grammar.py — the allow-lists live there, once).
+  `model: inherit` (or absent) => omitted (omp inherits the parent
+  session's model, matching Claude's `model: inherit` semantics).
+  `model: sonnet` is the source brief's own signal that this role is a
+  deliberate cost-downgrade from the flagship default — ported to omp's
+  built-in `@smol` role alias (models.md "Role aliases and settings"),
+  the one documented cheap/fast tier every install gets with zero config.
+  `model-step: step-up` beside `model: inherit` — the role is asked for
+  one model step above the brief's own model — is ported to omp's
+  built-in `@slow` role alias: a comprehensive role, not a guaranteed
+  step up. Tiering stays data-driven — a new skill's steps carry over
+  with no edit to this file — but a value outside the grammar is
+  refused before any write, naming the file and the token: never
+  guessed into a tier (the old catch-all read any non-`inherit` value
+  as cheap, turning a mistyped step-up into a step down). `@`-prefixed
+  values must be quoted in YAML.
+- effort: `effort: low | medium | high` -> `thinking-level: <same>`;
+  absent -> omitted. An unknown value is refused, not dropped.
 
 Stale-output scoping: regenerating one skill's defs must never delete
 another skill's files in a shared --out dir (~/.omp/agent/agents is
@@ -47,6 +55,12 @@ file — even one named like this skill's roles — is never touched, and a
 generated file edited since generation is kept with a loud note. A
 missing manifest (first run into a fresh root) skips stale removal
 entirely: nothing is deleted that this tool cannot prove it made.
+
+Where the grammar gate sits: in the staging loop below, ahead of the
+first write. sync.sh runs this render unconditionally in its preflight,
+so one refused token stops the whole sync ("PREFLIGHT FAILED — nothing
+was written") before the byte-copy installs (Claude, agy), which have
+no generator of their own to refuse.
 
 The same manifest gates writes, through the shared ownership planner
 (tools/ownership.py): a role destination is replaced only when its
@@ -71,6 +85,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import brief_grammar
 import ownership
 
 TOOL_MAP = {
@@ -87,8 +102,11 @@ FM = re.compile(r"\A---\n(.*?)\n---\n", re.S)
 
 
 def parse(source: Path):
-    """Return (name, one-line description, {model,tools,effort} -> raw
-    value, body) from a Claude-style frontmatter block."""
+    """Return (name, one-line description, {model,model-step,tools,effort}
+    -> raw value, body) from a Claude-style frontmatter block. Total on
+    a brief's grammar — a value outside the allow-list is returned as
+    written, for the staging loop's gate to refuse — and exits only on
+    a brief with no frontmatter or no name/description."""
     text = source.read_text()
     m = FM.match(text)
     if not m:
@@ -111,7 +129,7 @@ def parse(source: Path):
         elif top_level:
             folded = False
             key, _, val = line.partition(":")
-            if key in ("model", "tools", "effort"):
+            if key in brief_grammar.KEYS or key == "tools":
                 fields[key] = val.strip()
     if not name or not desc:
         sys.exit(f"{source}: missing name/description")
@@ -124,17 +142,21 @@ def omp_tools(claude_tools: str) -> str:
 
 
 def render(name: str, desc: str, fields: dict, body: str) -> str:
+    """One omp def from fields parse() returned and brief_grammar.check()
+    passed: the step and the effort are read off the brief, never
+    inferred from anything else."""
     fm = [f"name: {name}", "description: '" + desc.replace("'", "''") + "'"]
-    model = fields.get("model")
-    if model and model != "inherit":
-        fm.append('model: "@smol"')
+    step = brief_grammar.step_of(fields)
+    if step != "standard":  # a standard role inherits: omp needs no line
+        fm.append('model: "@smol"' if step == "economy" else 'model: "@slow"')
     tools = fields.get("tools")
     if tools:
         mapped = omp_tools(tools)
         if mapped:
             fm.append(f"tools: {mapped}")
-    if fields.get("effort") == "low":
-        fm.append("thinking-level: low")
+    effort = brief_grammar.effort_of(fields)
+    if effort:
+        fm.append(f"thinking-level: {effort}")
     return "---\n" + "\n".join(fm) + "\n---\n" + body
 
 
@@ -202,6 +224,12 @@ def main(argv=None) -> int:
         rendered = {}
         for source in sources:
             name, desc, fields, body = parse(source)
+            # The grammar gate, ahead of the first write: an off-grammar
+            # token exits non-zero naming the file, which sync.sh's
+            # preflight turns into "PREFLIGHT FAILED — nothing was
+            # written" — also for the byte-copy targets that have no
+            # gate of their own.
+            brief_grammar.check(fields, source)
             rendered[source.name] = (name, render(name, desc, fields, body))
             (stage / source.name).write_text(rendered[source.name][1])
 

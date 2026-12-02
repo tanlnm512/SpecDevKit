@@ -29,22 +29,29 @@ harness without registered agents, a generic spawn leads with the
 `agents/panelist.md` body (frontmatter stripped, byte-verbatim),
 then the same inputs.
 
-1. The problem restatement: the idea, the audience, the
+1. The model-step and reasoning-effort header pair:
+   `- Model step: standard` and `- Reasoning effort: high` for all
+   three panelist lenses (matching `agents/panelist.md`, D-014).
+2. The problem restatement: the idea, the audience, the
    constraints, in the user's own words where possible. A repo area
    is named only when a lens should read it.
-2. The absolute path of `protocol/lenses.md` and the spawn's lens
+3. The absolute path of `protocol/lenses.md` and the spawn's lens
    name; the panelist reads only its `## Lens: <name>` section — from
    that heading to the next `## Lens:` heading or the end of the file
    (headings inside a section are `###`) — never another lens's.
-3. The absolute path of `protocol/panel-protocol.md`, read in full.
-4. The evidence pack, gathered BEFORE the spawns (step 2a): GitHub
+4. The absolute path of `protocol/panel-protocol.md`, read in full.
+5. The evidence pack, gathered BEFORE the spawns (step 2a): GitHub
    signals (prior art, competing tools, stars and activity,
    maintenance state) and 2–4 authoritative web sources. Format:
    one finding per line, at most 8 lines,
    `<finding> — <url> (accessed <YYYY-MM-DD>)`; budget about ten
-   searches or fetches. The session gathers it — a neutral
-   researcher subagent where the harness can spawn one, itself
-   otherwise, never a lens seat. For an internal or confidential
+   searches or fetches. A neutral researcher subagent gathers it where
+   the harness can spawn one — the `spec-researcher` type where
+   registered, otherwise a generic spawn leading with the
+   `agents/researcher.md` body (frontmatter stripped, byte-verbatim),
+   opening with `- Model step: standard` and
+   `- Reasoning effort: medium` (matching `agents/researcher.md`,
+   D-015) — the session itself otherwise; never a lens seat. For an internal or confidential
    idea the web research is skipped and the pack says so. A failed
    gather is logged and the payload says so — the lenses then treat
    every external claim as an assumption and never invent a source.
@@ -53,7 +60,7 @@ The session resolves `<skill_dir>` once (the directory SKILL.md
 loaded from, or `scripts/skill-dir.sh`) and writes the absolute paths
 into the payload. Fallback for harnesses whose subagents cannot read
 files: the payload inlines the one lens section and
-`protocol/panel-protocol.md`, byte-verbatim, in place of items 2–3.
+`protocol/panel-protocol.md`, byte-verbatim, in place of items 3–4.
 
 ## The digest grammar (every lens, pinned)
 

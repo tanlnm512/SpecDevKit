@@ -222,6 +222,12 @@ Modes:
                  wave whole; minutes are never foreseen or cut.
                  Tokens are not budgeted: no harness reports them to
                  the kit.
+  --wave-width N with --run: payloads to spawn per harness message for
+                 the emitted wave (default 5, specstate.WAVE_WIDTH; 0
+                 lifts the bound; spec-design D-102, spec-build D-077).
+                 The wave itself, its claim and the run budgets are
+                 unchanged — only the print runner's emit line states
+                 the active width and message count.
 
 Mechanical probes: the tech node runs `check.py <spec-dir> --code-state-only`
 and the verify node runs `check.py <spec-dir>` — skill-owned contract
@@ -238,7 +244,8 @@ Usage: graph.py <spec-dir> [--repo <path>] [--state-json] [--mermaid]
                 [--emit-spawns] [--repair <node>] [--native-agents]
                 [--run [--runner '<template>'] [--dry-run] [--max-waves N]
                 [--parallel N] [--harness <name>]
-                [--budget-spawns N] [--budget-minutes N]]
+                [--budget-spawns N] [--budget-minutes N]
+                [--wave-width N]]
                 [--span intent|shape|execute|full] [--isolate worktree]
 Exit:  0 = report produced (any workflow state) · 1 = unreadable spec-dir,
        or a phase span stopped red/held (verify RED, blocked nodes) ·
@@ -439,6 +446,26 @@ AGENT_BRIEFS = {
     "qa": ("qa", "tester.md", "qa"),
     "tasks": ("task-breaker", "architect.md", "tasks"),
     "execute": ("implementer", "developer.md", "build"),
+}
+
+# Per-node (model_step, reasoning_effort) overrides over the brief's own
+# frontmatter (spec-design D-098). `None` in either slot inherits the
+# brief's frontmatter (`specstate.brief_model_step` / `brief_effort`,
+# defaulting to `standard` / `high` when a brief omits the line). The
+# `execute` node's round-4 model step (`model_step(item)`) overrides the
+# step to `step-up` and effort to `high` regardless of the brief.
+MODEL_STEPS: dict[str, tuple[str | None, str | None]] = {
+    "intent": (None, "medium"),
+    "research": (None, None),
+    "constitution": (None, "medium"),
+    "tech": (None, None),
+    "design": (None, None),
+    "plan": (None, None),
+    "qa": (None, None),
+    "tasks": (None, None),
+    "approve": (None, None),
+    "execute": (None, None),
+    "tick-commit": (None, None),
 }
 
 # The digest-file stems each authoring node's spawns answer with. The
@@ -1586,13 +1613,33 @@ def payload_model(item: dict) -> str:
     return model + MODEL_STEP_SUFFIX if model_step(item) else model
 
 
+def payload_step_effort(item: dict) -> tuple[str, str]:
+    """(model_step, reasoning_effort) for a payload: round 4 of execute
+    always steps up (`step-up`, `high`); otherwise `MODEL_STEPS[node]`
+    overrides any non-None slot over the brief's frontmatter (defaulting
+    to `standard` / `high`)."""
+    if model_step(item):
+        return ("step-up", "high")
+    brief = item.get("brief") or (item.get("briefs") or [None])[0]
+    brief_path = SKILL_DIR / "agents" / brief if brief else None
+    step_ov, effort_ov = MODEL_STEPS.get(item["node"], (None, None))
+    step = step_ov or (
+        specstate.brief_model_step(brief_path) if brief_path else None
+    ) or specstate.DEFAULT_MODEL_STEP
+    effort = effort_ov or (
+        specstate.brief_effort(brief_path) if brief_path else None
+    ) or specstate.DEFAULT_EFFORT
+    return (step, effort)
+
+
 class WrittenPayload(NamedTuple):
     """A payload file the emit wrote: its path, the spawn's role and
-    node, and what `{model}` takes for it."""
+    node, what `{model}` takes for it, and its `{effort}`."""
     path: Path
     role: str
     node: str
     model: str
+    effort: str = specstate.DEFAULT_EFFORT
 
 
 def write_review_diff(spec_dir: Path, repo: Path, target: Path) -> Path | None:
@@ -1735,12 +1782,15 @@ def build_payload(item: dict, spec_dir: Path, repo: Path, wave: int,
     elif registered:
         brief_body = (NATIVE_MODEL_STEP_NOTE.format(
             round=MODEL_STEP_ROUND, type=registered) + brief_body)
+    step, effort = payload_step_effort(item)
     main_tree, repo = repo, (worktree or repo)
     header = [f"- spec_dir: {spec_dir}", f"- repo: {repo}"]
     if worktree is not None:
         header.append(ISOLATED_WORKTREE_LINE.format(
             path=worktree, repo=main_tree, spec_dir=spec_dir))
     header.append(f"- skill_dir: {SKILL_DIR}")
+    header.append(f"- Model step: {step}")
+    header.append(f"- Reasoning effort: {effort}")
     if step_up:
         header.append(MODEL_STEP_LINE)
     parts = [
@@ -1959,15 +2009,17 @@ def write_wave_payloads(state: dict, spec_dir: Path, repo: Path,
         target.mkdir(parents=True, exist_ok=True)
         path = target / item["filename"]
         path.write_text(text, encoding="utf-8")
+        step, effort = payload_step_effort(item)
         written.append(WrittenPayload(path, item["role"], item["node"],
-                                      payload_model(item)))
+                                      payload_model(item), effort))
         rows.append(specstate.ledger_row(
             SKILL_NAME, "wave", run=run_id, wave=wave, node=item["node"],
             role=item["role"],
             lens=item.get("lens") or ", ".join(item.get("lenses") or [])
             or None,
             stem=path.stem, payload=specstate.file_sha(path),
-            input=fingerprint, model=brief_model(item), harness=harness))
+            input=fingerprint, model=brief_model(item),
+            model_step=step, reasoning_effort=effort, harness=harness))
         agent = agent_type(item)
         print(f"   payload: {path} (role: {item['role']}, "
               f"node: {item['node']})"
@@ -2007,14 +2059,16 @@ def write_wave_payloads(state: dict, spec_dir: Path, repo: Path,
 
 
 def substitute(template: str, prompt_file: Path, role: str,
-               spec_dir: Path, skill_dir: Path, model: str) -> str:
+               spec_dir: Path, skill_dir: Path, model: str,
+               effort: str = specstate.DEFAULT_EFFORT) -> str:
     """Placeholders substituted verbatim — no shell quoting, no residual
-    braces ({prompt_file}/{role}/{spec_dir}/{skill_dir}/{model})."""
+    braces ({prompt_file}/{role}/{spec_dir}/{skill_dir}/{model}/{effort})."""
     return (template.replace("{prompt_file}", str(prompt_file))
             .replace("{role}", role)
             .replace("{spec_dir}", str(spec_dir))
             .replace("{skill_dir}", str(skill_dir))
-            .replace("{model}", model))
+            .replace("{model}", model)
+            .replace("{effort}", effort))
 
 
 def digest_holds(spec_dir: Path) -> dict[str, dict]:
@@ -2330,7 +2384,8 @@ def _headless_execute_wave(spec_dir: Path, written: list[WrittenPayload],
         procs = []
         for payload in batch:
             invocation = substitute(runner, payload.path, payload.role,
-                                    spec_dir, SKILL_DIR, payload.model)
+                                    spec_dir, SKILL_DIR, payload.model,
+                                    payload.effort)
             print(f"   runner: {payload.role}: {invocation}")
             procs.append((subprocess.Popen(invocation, shell=True),
                           payload.role, invocation))
@@ -2383,7 +2438,8 @@ def run_loop(spec_dir: Path, repo_override: str | None, runner: str,
              harness: str = specstate.UNKNOWN_HARNESS,
              isolate: bool = False,
              budget_spawns: int = specstate.BUDGET_SPAWNS,
-             budget_minutes: int = specstate.BUDGET_MINUTES) -> int:
+             budget_minutes: int = specstate.BUDGET_MINUTES,
+             wave_width: int = specstate.WAVE_WIDTH) -> int:
     """The auto-trigger loop (architecture §4.5): pause at every judgment
     node, run the mechanical verify directly, emit payloads for the ready
     agent wave, invoke the runner per payload — the first runner that exits
@@ -2438,7 +2494,7 @@ def run_loop(spec_dir: Path, repo_override: str | None, runner: str,
     rc, reason, gate = _run_loop(
         spec_dir, repo_override, runner, dry_run, max_waves, wave_dir,
         span, native, run_id, parallel, harness, isolate,
-        budget_spawns, budget_minutes)
+        budget_spawns, budget_minutes, wave_width)
     specstate.ledger_event(spec_dir, specstate.ledger_row(
         SKILL_NAME, "run_end", run=run_id, node=gate, harness=harness,
         outcome=reason))
@@ -2450,7 +2506,9 @@ def _run_loop(spec_dir: Path, repo_override: str | None, runner: str,
               wave_dir: str | None, span: str, native: bool,
               run_id: str | None, parallel: int, harness: str,
               isolate: bool, budget_spawns: int,
-              budget_minutes: int) -> tuple[int, str, str | None]:
+              budget_minutes: int,
+              wave_width: int = specstate.WAVE_WIDTH
+              ) -> tuple[int, str, str | None]:
     """The loop behind run_loop: its exit code, the stop reason the
     `run_end` row carries, and the gate it paused at (None elsewhere)."""
     waves_done = 0
@@ -2583,7 +2641,8 @@ def _run_loop(spec_dir: Path, repo_override: str | None, runner: str,
                       f"skill_dir={SKILL_DIR}")
                 continue
             invocation = substitute(runner, payload.path, payload.role,
-                                    Path(spec_dir), SKILL_DIR, payload.model)
+                                    Path(spec_dir), SKILL_DIR, payload.model,
+                                    payload.effort)
             if dry_run:
                 print(f"   runner[dry-run]: {payload.role}: {invocation}")
                 continue
@@ -2611,8 +2670,14 @@ def _run_loop(spec_dir: Path, repo_override: str | None, runner: str,
             how = ("as the agent type beside each role" if native else
                    "agent type beside each role — these embed the brief: "
                    "add --native-agents before spawning as that type")
-            print("wave emitted — spawn these payloads in one message "
-                  f"({how}), then re-run")
+            if wave_width > 0:
+                msgs = (len(written) + wave_width - 1) // wave_width
+                print(f"wave emitted — spawn these payloads at most "
+                      f"{wave_width} per message ({msgs} message(s); {how}), "
+                      "then re-run after the last message")
+            else:
+                print("wave emitted — spawn these payloads in one message "
+                      f"(1 message, width unbounded; {how}), then re-run")
         if max_waves is not None and waves_done >= max_waves:
             print(f"stopping: --max-waves {max_waves} bound reached "
                   f"({waves_done} wave(s) run)")
@@ -3350,11 +3415,11 @@ def _main(argv: list[str] | None = None) -> int:
                         "recompute, repeat")
     p.add_argument("--runner", metavar="TEMPLATE",
                    help="command template for --run with {prompt_file}, "
-                        "{role}, {spec_dir}, {skill_dir}, {model} "
-                        "substituted verbatim (default: print — echo "
-                        "invocations); {model} is the brief's model, and "
-                        "the same with +1 on the fix round that runs a "
-                        "model step — a template without {model} stops "
+                        "{role}, {spec_dir}, {skill_dir}, {model}, "
+                        "{effort} substituted verbatim (default: print — "
+                        "echo invocations); {model} is the brief's model, "
+                        "and the same with +1 on the fix round that runs "
+                        "a model step — a template without {model} stops "
                         "AWAITING ORCHESTRATOR before that round is "
                         "claimed")
     p.add_argument("--dry-run", action="store_true",
@@ -3407,6 +3472,11 @@ def _main(argv: list[str] | None = None) -> int:
                         "claim a run may run before it parks AWAITING "
                         "HUMAN — this run's count alone, never the spec's "
                         "(default 120; 0 lifts the budget; spec-build D-059)")
+    p.add_argument("--wave-width", type=int, default=None, metavar="N",
+                   help="with --run: payloads to spawn per harness message "
+                        "for the emitted wave — the wave itself, its claim "
+                        "and budgets stay unchanged (default 5; 0 lifts the "
+                        "bound; spec-design D-102, spec-build D-077)")
     args = p.parse_args(argv)
 
     if args.explain is not None and args.explain not in NODES:
@@ -3454,6 +3524,12 @@ def _main(argv: list[str] | None = None) -> int:
     if args.budget_spawns < 0 or args.budget_minutes < 0:
         p.error("--budget-spawns/--budget-minutes must be >= 0 "
                 "(0 lifts the budget)")
+    if args.wave_width is not None and not args.run:
+        p.error("--wave-width requires --run")
+    wave_width = (specstate.WAVE_WIDTH if args.wave_width is None
+                  else args.wave_width)
+    if wave_width < 0:
+        p.error("--wave-width must be >= 0 (0 lifts the bound)")
 
     span = args.span or "full"
 
@@ -3500,7 +3576,8 @@ def _main(argv: list[str] | None = None) -> int:
                         harness=args.harness or specstate.UNKNOWN_HARNESS,
                         isolate=bool(args.isolate),
                         budget_spawns=args.budget_spawns,
-                        budget_minutes=args.budget_minutes)
+                        budget_minutes=args.budget_minutes,
+                        wave_width=wave_width)
 
     state = compute_state(spec_dir, args.repo, args.run_id)
 

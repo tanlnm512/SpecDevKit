@@ -123,11 +123,13 @@ GitHub remote, the compare link.
 
 Spawned once, after `notes --write`; agent type `spec-release-manager`
 where the harness registers it, else a generic spawn leading with
-`agents/release-manager.md`'s body. Payload: the collect JSON, the
-drafted section, the version and tag, one prior changelog section for
-voice, and the absolute path of `protocol/release-protocol.md`. Its
-digest (`section:`, `trace:`, `dropped:`, `watch:`) is the whole
-reply. The session shows the user the tightened section and every
+`agents/release-manager.md`'s body. Payload: first the model-step and
+reasoning-effort header pair (`- Model step: step-up` and
+`- Reasoning effort: high`, matching the brief's frontmatter, D-009),
+then the collect JSON, the drafted section, the version and tag, one
+prior changelog section for voice, and the absolute path of
+`protocol/release-protocol.md`. Its digest (`section:`, `trace:`,
+`dropped:`, `watch:`) is the whole reply. The session shows the user the tightened section and every
 `dropped:` and `watch:` line, replaces the draft on the user's
 acceptance, and re-runs `notes --check`. The digest is validated
 against its grammar before anything is read from it — `python3

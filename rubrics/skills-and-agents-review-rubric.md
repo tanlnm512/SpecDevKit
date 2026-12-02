@@ -131,10 +131,15 @@ never credited.
   SendMessage); no commit (prose, or no Write/Edit/Bash in tools at
   all — machinery); write scope = tools list omits Write/Edit, or
   `disallowedTools` carries them, or the artifact exclusivity is named.
-- **G6 (10)** — 10 − 3 per hardcoded provider-specific model name in
-  frontmatter (`opus`, `haiku`, `gpt-*`, `glm-*`, `gemini-*`,
-  `claude-*`); `sonnet` is exempt — the family-level tier alias the
-  install pipeline translates (omp-defs → `@smol`, D-012).
+- **G6 (10)** — 10 − 3 per frontmatter token outside the brief grammar
+  — `model:` takes `inherit` or `sonnet`; `model-step:` takes
+  `step-up`, only beside `model: inherit`; `effort:` takes `low`,
+  `medium` or `high` (spec-design D-097). A hardcoded provider-specific
+  model name (`opus`, `haiku`, `gpt-*`, `glm-*`, `gemini-*`,
+  `claude-*`) is one such token, counted once. `sonnet` is exempt — the
+  family-level tier alias the install pipeline translates (omp-defs →
+  `@smol`, D-012) — and `model-step: step-up` is the second sanctioned
+  alias (omp-defs → `@slow`).
 - **G7 (5)** — brief names its protocol prepend and lens files; the
   brief repeats none of their pinned content.
 - **T2 (mechanical half, 15 of 30)** — drift-check PASS; parity tests
@@ -224,3 +229,4 @@ Append-only, like an ADR. Dimension/weight changes get a dated row.
 |------|--------|
 | 2026-10-27 | Initial rubric: 3 unit types, 20 dimensions; applied to the full read of that date's tree |
 | 2026-10-27 | G6 probe aligned with the kit grader: `sonnet` exempted as the translated tier alias (D-012); provider-specific names remain defects |
+| 2026-12-02 | G6 aligned with the kit grader again: the rule is the brief grammar's positive allow-list (spec-design D-097) — `model-step: step-up` the second sanctioned alias beside `sonnet`; a token outside the lists costs 3, a hardcoded provider name counted once |

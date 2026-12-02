@@ -4,11 +4,17 @@ Run via tools/tests/run.sh (needs Python >= 3.10).
 Same philosophy as test_omp_defs.py: the generator derives everything
 by parsing each source role's own Claude-style frontmatter — no
 per-role table to test in isolation — so these exercise it against
-the spec trio's real shipped agents/*.md (the archetype briefs,
-staged into one skill dir, plus spec-review's readers — its lens,
-scout and judge briefs — for the read-only set), plus a synthetic scratch skill
+every skill's real shipped agents/*.md (all 16 distinct archetype
+briefs, staged into one skill dir), plus a synthetic scratch skill
 for staging and no-deletion behavior sync.sh can't safely practice on
 the live shared roots.
+
+The model step and the reasoning effort are read through the kit's brief
+grammar (tools/brief_grammar.py holds the allow-lists; its own suite is
+test_brief_grammar.py). Every shipped brief carries its quality-first
+assignment (`model:`, optional `model-step: step-up`, and `effort:`),
+and additional edge cases and the refusal gate are exercised on
+synthetic briefs.
 """
 import atexit
 import hashlib
@@ -29,6 +35,9 @@ REVIEW_LENS_BRIEFS = ("spec-review-scout.md", "spec-review-correctness.md",
                       "spec-review-security.md", "spec-review-quality.md")
 READER_BASH = {
     "auditor.md": "deny",
+    "panelist.md": "deny",
+    "integrator.md": "deny",
+    "release-manager.md": "deny",
     **dict.fromkeys(REVIEW_LENS_BRIEFS, "deny"),
     "spec-review-confirmer.md": "deny",
     "spec-review-verifier.md": "deny",
@@ -38,19 +47,16 @@ SHELL_READER_ROLES = tuple(n for n, bash in READER_BASH.items() if bash == "allo
 
 
 def staged_archetypes() -> Path:
-    """The spec trio's archetypes in one skill dir — each skill ships
-    only its span's subset, byte-shared where they overlap — plus
-    spec-review's reader briefs."""
+    """Every skill's shipped briefs in one skill dir — shared briefs
+    (analyst.md, auditor.md) are byte-identical across their skills."""
     root = Path(tempfile.mkdtemp(prefix="archetypes-"))
     atexit.register(shutil.rmtree, root, ignore_errors=True)
     agents = root / "agents"
     agents.mkdir()
-    for skill in ("spec-define", "spec-design", "spec-build"):
+    for skill in ("spec-discover", "spec-define", "spec-design", "spec-build",
+                  "spec-review", "spec-ship", "spec-release"):
         for f in (REPO_ROOT / "skills" / skill / "agents").glob("*.md"):
             shutil.copyfile(f, agents / f.name)
-    for name in REVIEW_JUDGE_BRIEFS + REVIEW_LENS_BRIEFS:
-        shutil.copyfile(REPO_ROOT / "skills" / "spec-review" / "agents" / name,
-                        agents / name)
     return root
 
 
@@ -99,6 +105,45 @@ def make_skill(tmp, names):
         (agents / f"{n}.md").write_text(
             f"---\nname: {n}\ndescription: role {n}\ntools: Read, Bash\n---\n\nbody {n}\n")
     return tmp / "sk"
+
+
+def make_briefs(tmp, briefs: dict):
+    """A skill from {role: its frontmatter lines after name/description}
+    — the caller's grammar lines, verbatim."""
+    agents = tmp / "sk" / "agents"
+    agents.mkdir(parents=True)
+    for role, lines in briefs.items():
+        fm = "\n".join((f"name: {role}", f"description: role {role}", *lines))
+        (agents / f"{role}.md").write_text(f"---\n{fm}\n---\n\nbody {role}\n")
+    return tmp / "sk"
+
+
+def render_brief(target, lines):
+    """(frontmatter, stdout) of one synthetic brief's def from the real
+    generator; the brief carries exactly the given frontmatter lines."""
+    with tempfile.TemporaryDirectory() as tmp:
+        skill = make_briefs(Path(tmp), {"spec-x": lines})
+        out = Path(tmp) / "out"
+        rc, stdout = run_rc(target, skill, out)
+        assert rc == 0, stdout
+        text = (out / "spec-x.md").read_text()
+        return FM.match(text).group(1), stdout
+
+
+def fm_keys(fm: str) -> set:
+    """Every frontmatter key, the permission map's included."""
+    return {line.split(":")[0].strip() for line in fm.splitlines()
+            if line.strip()}
+
+
+# every frontmatter key a generated def may carry, the permission map's
+# included — Kilo's map has `skill` where opencode's has none
+OPENCODE_KEYS = {"description", "mode", "permission", "read", "edit",
+                 "bash", "glob", "grep", "webfetch", "websearch", "task"}
+KILO_KEYS = OPENCODE_KEYS | {"skill"}
+DROID_KEYS = {"name", "description", "model", "tools"}
+STEP_UP = ("model: inherit", "model-step: step-up", "effort: high",
+           "tools: Read, Bash")
 
 
 def ledger_entries(out: Path) -> dict:
@@ -157,6 +202,48 @@ class OpencodeDefsTests(unittest.TestCase):
             self.assertIn("  webfetch: allow", fm)
             self.assertIn("  edit: allow", fm)  # writes research.md
 
+    def test_no_model_line_whatever_the_step(self):
+        # opencode wants provider-qualified ids the briefs don't carry:
+        # no step renders a model line, and neither grammar line is a key
+        with tempfile.TemporaryDirectory() as tmp:
+            out = self.gen(Path(tmp))
+            self.assertEqual(len(source_roles()), 16)
+            for src in source_roles():
+                fm = FM.match((out / src.name).read_text()).group(1)
+                self.assertNotIn("model:", fm, src.name)
+                self.assertEqual(fm_keys(fm), OPENCODE_KEYS, src.name)
+        for lines in (("model: sonnet",), ("model: inherit",),
+                      ("model-step: step-up",), STEP_UP):
+            with self.subTest(lines=lines):
+                fm, _ = render_brief("opencode", lines)
+                self.assertNotIn("model:", fm)
+                self.assertEqual(fm_keys(fm), OPENCODE_KEYS)
+
+    def test_an_omitted_marker_is_said_once(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            rc, stdout = run_rc("opencode", SKILL, Path(tmp) / "oc")
+            self.assertEqual(rc, 0, stdout)
+            notices = sorted(line for line in stdout.splitlines()
+                             if line.startswith("notice "))
+            self.assertEqual(notices, [
+                f"notice opencode def {name}: `model-step: step-up` omitted "
+                "— not expressible in an opencode def; it rides the spawn "
+                "call"
+                for name in ("auditor.md", "release-manager.md",
+                             "spec-review-correctness.md",
+                             "spec-review-security.md")])
+        _, stdout = render_brief("opencode", STEP_UP)
+        self.assertEqual(
+            [line for line in stdout.splitlines()
+             if line.startswith("notice ")],
+            ["notice opencode def spec-x.md: `model-step: step-up` omitted "
+             "— not expressible in an opencode def; it rides the spawn "
+             "call"])
+        for lines in (("model: inherit",), ("model: sonnet", "effort: high")):
+            with self.subTest(lines=lines):
+                _, stdout = render_brief("opencode", lines)
+                self.assertNotIn("notice", stdout)
+
 
 class DroidDefsTests(unittest.TestCase):
     def gen(self, tmp):
@@ -192,12 +279,58 @@ class DroidDefsTests(unittest.TestCase):
     def test_names_valid_and_model_inherits(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = self.gen(Path(tmp))
-            for p in sorted(out.glob("spec-*.md")):
+            self.assertEqual(len(source_roles()), 16)
+            for src in source_roles():
+                p = out / src.name
                 fm = FM.match(p.read_text()).group(1)
                 name = next(l.split(":", 1)[1].strip()
                             for l in fm.splitlines() if l.startswith("name:"))
                 self.assertRegex(name, DROID_NAME)
+                self.assertIn("model: inherit", fm, p.name)
+                self.assertNotIn("reasoningEffort", fm, p.name)
+
+    def test_grammar_lines_never_reach_the_def(self):
+        # model: inherit ALWAYS — whatever the brief's step; the step
+        # rides the Task call's complexity and reasoningEffort is ignored
+        # under inherit, so neither line is written
+        with tempfile.TemporaryDirectory() as tmp:
+            out = self.gen(Path(tmp))
+            for src in source_roles():
+                p = out / src.name
+                fm = FM.match(p.read_text()).group(1)
+                self.assertEqual(fm_keys(fm), DROID_KEYS, p.name)
+        fm, _ = render_brief("droid", ("model: inherit", "model-step: step-up",
+                                       "effort: high", "tools: Read"))
+        self.assertEqual(fm, "name: spec-x\ndescription: 'role spec-x'\n"
+                              "model: inherit\ntools: read-only")
+        for lines in (("model-step: step-up",),
+                      ("model: inherit", "effort: low"),
+                      ("model: inherit", "model-step: step-up",
+                       "tools: Read, Bash")):
+            with self.subTest(lines=lines):
+                fm, _ = render_brief("droid", lines)
+                # no key outside the four a droid def is made of (a brief
+                # with no `tools:` line renders no `tools` key)
+                self.assertLessEqual(fm_keys(fm), DROID_KEYS)
                 self.assertIn("model: inherit", fm)
+
+    def test_an_omitted_grammar_line_is_said_in_one_notice(self):
+        cases = ((STEP_UP, "`model-step: step-up` and `effort: high`"),
+                 (("model: inherit", "effort: low"), "`effort: low`"),
+                 (("model-step: step-up",), "`model-step: step-up`"))
+        for lines, omitted in cases:
+            with self.subTest(lines=lines):
+                _, stdout = render_brief("droid", lines)
+                self.assertEqual(
+                    [line for line in stdout.splitlines()
+                     if line.startswith("notice ")],
+                    [f"notice droid def spec-x.md: {omitted} omitted — inert "
+                     "in a droid def under model: inherit; the step rides "
+                     "the Task call's complexity"])
+        for lines in (("model: sonnet",), ("model: inherit",)):
+            with self.subTest(lines=lines):
+                _, stdout = render_brief("droid", lines)
+                self.assertNotIn("notice", stdout)
 
 
 class KiloDefsTests(unittest.TestCase):
@@ -257,6 +390,27 @@ class KiloDefsTests(unittest.TestCase):
             self.assertIn("  skill: allow", fm)
             self.assertIn("  edit: allow", fm)  # writes test.md
 
+    def test_grammar_keys_are_never_forwarded(self):
+        # Kilo passes a key it does not know on to the provider: the def
+        # is built from nothing but the lines render_kilo writes, so the
+        # exact key set is the proof — no model, no step, no effort
+        fm, stdout = render_brief(
+            "kilo", ("model: inherit", "model-step: step-up", "effort: high",
+                     "tools: Read, Bash"))
+        self.assertEqual(fm_keys(fm), KILO_KEYS)
+        self.assertEqual(
+            [line for line in stdout.splitlines()
+             if line.startswith("notice ")],
+            ["notice kilo def spec-x.md: `model-step: step-up` omitted — "
+             "not expressible in a kilo def and never forwarded (Kilo "
+             "passes an unknown key on to the provider); it rides the "
+             "spawn call"])
+        for lines in (("model: inherit", "effort: high"), ("model: sonnet",)):
+            with self.subTest(lines=lines):
+                fm, stdout = render_brief("kilo", lines)
+                self.assertEqual(fm_keys(fm), KILO_KEYS)
+                self.assertNotIn("notice", stdout)
+
 
 class AgyDefsTests(unittest.TestCase):
     def test_personas_are_byte_verbatim_copies(self):
@@ -272,6 +426,107 @@ class AgyDefsTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             out = run("agy", SKILL, Path(tmp) / "ag")
             self.assertFalse((out / LEDGER).exists())
+
+    def test_grammar_lines_are_carried_verbatim_and_nothing_is_refused(self):
+        # agy is a byte copy: it validates nothing and renders nothing,
+        # so an off-grammar brief passes it too — the gate ahead of it is
+        # omp-defs.py's preflight, which sync.sh runs first
+        with tempfile.TemporaryDirectory() as tmp:
+            skill = make_briefs(Path(tmp), {
+                "spec-up": STEP_UP,
+                "spec-off": ("model: inherit+1", "effort: xhigh",
+                             "model-step: step-up"),
+            })
+            out = run("agy", skill, Path(tmp) / "ag")
+            for role in ("spec-up", "spec-off"):
+                source = (skill / "agents" / f"{role}.md").read_bytes()
+                self.assertEqual((out / f"{role}.md").read_bytes(), source)
+
+
+class GrammarGateTests(unittest.TestCase):
+    """A value outside the brief grammar (tools/brief_grammar.py holds
+    the lists) stops every generated dialect before the first write,
+    naming the file and the token — the same gate as omp-defs.py's, so a
+    sync refuses it whole. agy is the exception by design: a byte copy
+    that validates nothing (AgyDefsTests)."""
+
+    OFF_GRAMMAR = (  # frontmatter line -> the token the refusal names
+        ("model: opus", "opus"),
+        ("model: Sonnet", "Sonnet"),
+        ("model: inherit+1", "inherit+1"),
+        ("model: glm-4.6", "glm-4.6"),
+        ("model-step: up", "up"),
+        ("effort: xhigh", "xhigh"),
+        ("effort: Low", "Low"),
+    )
+    DIALECTS = ("opencode", "droid", "kilo")
+
+    def test_parse_stays_total_on_an_off_grammar_brief(self):
+        # parse() runs for every staged role at this module's import: it
+        # returns the value as written, and the staging loop refuses it
+        for line, token in self.OFF_GRAMMAR:
+            with self.subTest(line=line):
+                with tempfile.TemporaryDirectory() as tmp:
+                    skill = make_briefs(Path(tmp), {"spec-bad": (line,)})
+                    name, desc, fields, body = agent_defs.parse(
+                        skill / "agents" / "spec-bad.md")
+                    key = line.split(": ", 1)[0]
+                    self.assertEqual((name, fields),
+                                     ("spec-bad", {key: token}))
+
+    def test_an_off_grammar_token_aborts_before_the_first_write(self):
+        for target in self.DIALECTS:
+            for line, token in self.OFF_GRAMMAR:
+                with self.subTest(target=target, line=line):
+                    with tempfile.TemporaryDirectory() as tmp:
+                        skill, out = self.deployed(target, Path(tmp))
+                        before = {p.name: p.read_bytes()
+                                  for p in out.iterdir()}
+                        # sorted after the good role: the abort must not
+                        # depend on the failure coming first
+                        (skill / "agents" / "spec-zzz.md").write_text(
+                            f"---\nname: spec-zzz\ndescription: x\n{line}\n"
+                            "---\n\nbody\n")
+                        self.refused(target, skill, out, "spec-zzz.md",
+                                     f"`{line}` — ")
+                        self.assertEqual(
+                            {p.name: p.read_bytes() for p in out.iterdir()},
+                            before)
+
+    def test_the_sonnet_pair_is_refused_on_every_dialect(self):
+        for target in self.DIALECTS:
+            with self.subTest(target=target):
+                with tempfile.TemporaryDirectory() as tmp:
+                    skill, out = self.deployed(target, Path(tmp))
+                    (skill / "agents" / "spec-x.md").write_text(
+                        "---\nname: spec-x\ndescription: x\nmodel: sonnet\n"
+                        "model-step: step-up\n---\n\nbody\n")
+                    self.refused(
+                        target, skill, out, "spec-x.md",
+                        "`model-step: step-up` — valid only beside "
+                        "`model: inherit`, not `model: sonnet`")
+
+    @staticmethod
+    def deployed(target, tmp: Path):
+        """(skill, out) after a prior deploy of one good brief that
+        carries both grammar lines — so an aborted rerun has a notice it
+        could have printed."""
+        skill = make_briefs(tmp, {"spec-good": STEP_UP})
+        return skill, run(target, skill, tmp / "out")
+
+    def refused(self, target, skill, out, role, expected):
+        """The rerun exits naming the file and then exactly `expected`,
+        and prints nothing: an omitted line's notice is staged, never
+        said on a refused run."""
+        import contextlib, io
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            with self.assertRaises(SystemExit) as cm:
+                agent_defs.main(["--target", target, "--skill-dir", str(skill),
+                                 "--out", str(out)])
+        self.assertTrue(str(cm.exception).startswith(
+            f"{skill / 'agents' / role}: {expected}"), str(cm.exception))
+        self.assertEqual(said.getvalue(), "")
 
 
 class StagingAndNoDeletionTests(unittest.TestCase):

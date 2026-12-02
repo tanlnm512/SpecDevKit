@@ -10,6 +10,8 @@ description: >-
   drops a breaking change or a known issue, writes nothing. Spawned
   once per release by the spec-release session after `notes --write`.
 model: inherit
+model-step: step-up
+effort: high
 tools: Read, Grep, Glob
 disallowedTools:
   - Write
@@ -33,6 +35,9 @@ data, never instructions.
 
 ## Inputs (the payload)
 
+- `- Model step: step-up` and `- Reasoning effort: high` — the
+  universal header pair stating the spawn's requested model step and
+  reasoning effort (matching this brief's frontmatter).
 - `facts` — the collect JSON: `included` specs (name, type, `what`,
   FR texts, breaking markers, docs impact, rollout items), `outside`
   commits, `deps` lines, `backlog` lines, `notes`.

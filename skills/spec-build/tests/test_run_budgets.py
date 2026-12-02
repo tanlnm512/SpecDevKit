@@ -356,7 +356,7 @@ class RunBudgetTests(unittest.TestCase):
                 contextlib.redirect_stderr(errors):
             rc, reason = graph._headless_execute_wave(
                 self.spec, [graph.WrittenPayload(payload, "implementer",
-                                                 "execute", "sonnet")],
+                                                 "execute", "inherit")],
                 f"{sys.executable} {runner}", 1, "r-aaaa",
                 budget_spawns=1)
         self.assertEqual((rc, reason), (0, "run_budget"), said.getvalue())

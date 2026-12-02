@@ -5,6 +5,27 @@ resident skill of the SpecDevKit repo: the pre-spec front door —
 five rigid stages from a raw idea to a durable design
 specification that feeds spec-to-prod's `/spec` intake.
 
+## 0.3.0 — 2026-12-02
+
+Quality-first model-step and reasoning-effort assignments land across
+the stage-2 roles, alongside a dedicated stage-2a researcher brief and
+the shared model-steps reference.
+
+- `spec-panelist` carries `model: inherit` and `effort: high`; the
+  stage-2 contract (`contracts/run.md`) carries `- Model step: standard`
+  and `- Reasoning effort: high` on every panelist payload (D-014,
+  spec-design D-100).
+- New `agents/researcher.md` (`spec-researcher`, `model: inherit`,
+  `effort: medium`, read-only with web lookup) handles the stage-2a
+  evidence pack and installs as a generated persona (D-015).
+- Adds `references/model-steps.md` (linked from `SKILL.md`) documenting
+  the brief grammar and how each harness routes model step and reasoning
+  effort (spec-design D-101).
+
+Migration: re-run `bash tools/sync.sh` so the new `spec-researcher`
+persona and updated `spec-panelist` brief are installed. Existing
+`brainstorms/<name>.md` idea briefs are untouched.
+
 ## 0.2.0 — 2026-11-27
 
 The digest contract tightens: the tools report is read from the

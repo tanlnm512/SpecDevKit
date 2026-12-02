@@ -11,7 +11,7 @@ description: >-
   (spec-design); never authors spec.md or executes.
 metadata:
   owner: platform-core
-  version: "0.2.0"
+  version: "0.3.0"
 ---
 
 # spec-define — intake: raw idea → validated intent.md
@@ -159,7 +159,8 @@ and a drained intent span stops at the `/spec-design` handoff. A filled-but-red 
 the frontier: `--emit-spawns --repair intent` emits the analyst payload
 alone for the re-scout. Session-driven runs consult `graph.py
 specs/<name>` for state the same way; the frontier is the only
-scheduler.
+scheduler. Model steps and reasoning effort for spawned payloads are
+defined in `references/model-steps.md`.
 
 ## Telemetry
 

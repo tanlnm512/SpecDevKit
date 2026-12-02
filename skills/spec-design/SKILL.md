@@ -10,7 +10,7 @@ description: >-
   idea or red intent (spec-define); not once approved (spec-build).
 metadata:
   owner: platform-core
-  version: "0.2.0"
+  version: "0.3.0"
 ---
 
 # spec-design — gated authoring: validated intent → approved docset
@@ -332,7 +332,9 @@ ever spawned from here.
 
 `scripts/scaffold.sh` writes the skeleton from `templates/`;
 `scripts/index.py <spec-dir>` is the only writer of `specs/INDEX.md` —
-never hand-edit it. Details: `references/sizing.md`.
+never hand-edit it. Details: `references/sizing.md`. Model steps and
+reasoning effort for spawned payloads are defined in
+`references/model-steps.md`.
 
 ## Telemetry
 

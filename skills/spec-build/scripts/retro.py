@@ -122,15 +122,17 @@ def digest_rows(spec_dir: Path) -> tuple[list[str], int]:
 def provenance_lines(spec_dir: Path) -> list[str]:
     """The run ledger folded: one table row per `digest` row — the task
     a developer digest is for, or the payload stem — with the role,
-    lens, model, harness and payload sha of the request that produced
-    it; then the malformed count. The ledger is kept at archive, so
-    these lines outlive the digest files they describe."""
+    lens, model, model step, reasoning effort, harness and payload sha
+    of the request that produced it; then the malformed count. The
+    ledger is kept at archive, so these lines outlive the digest files
+    they describe."""
     rows = specstate.ledger_rows(spec_dir)
-    columns = ("task", "wave", "run", "role", "lens", "model", "harness",
-               "payload", "input", "digest", "outcome")
-    out = ["| Task / stem | Wave | Run | Role | Lens | Model | Harness | "
-           "Payload | Input | Digest | Outcome |",
-           "|" + "---|" * (len(columns) + 1)]
+    columns = ("task", "wave", "run", "role", "lens", "model", "model_step",
+               "reasoning_effort", "harness", "payload", "input", "digest",
+               "outcome")
+    out = ["| Task / stem | Wave | Run | Role | Lens | Model | Model step | "
+           "Reasoning effort | Harness | Payload | Input | Digest | Outcome |",
+           "|" + "---|" * len(columns)]
     for row in rows:
         if row.get("event") == "digest":
             cells = [row.get("task") or row.get("stem")]

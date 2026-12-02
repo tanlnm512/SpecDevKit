@@ -5,6 +5,37 @@ Release history. The skill began life 2026-09-23 as the validated
 review: mechanical gate → specialist panel with triage and independent
 confirmation → synthesis), then became a portable sibling skill.
 
+## 0.3.0 — 2026-12-02
+
+Quality-first model-step and reasoning-effort assignments land on every
+panel brief and rendered ask, confirmer fan-out caps at batches of
+five, fixer/confirmer/verifier carry the rate-limit cooldown pause, and
+fast-mode and fix-review carrier facts are recorded.
+
+- `spec-review-scout` moves to `model: sonnet` with `effort: medium`,
+  `spec-review-correctness` and `spec-review-security` carry
+  `model-step: step-up` with `effort: high`, and `spec-review-quality`,
+  `spec-review-fixer`, `spec-review-confirmer`, and
+  `spec-review-verifier` carry `model: inherit` with `effort: high`
+  (D-035, spec-design D-100).
+- `review_orchestrator.py` writes `- Model step:` and
+  `- Reasoning effort:` on lines 2–3 of every rendered ask, with
+  per-ask values (`triage`, `final`, `loop-final`, `general`, and
+  `fix-review` at `step-up` / `high`; `cross-lens` at `standard` /
+  `medium`) (D-032).
+- Confirmer spawns run in batches of at most 5 per message (D-033);
+  fixer, confirmer, and verifier carry the named cooldown pause
+  (`cooldown: <duration>`) before a rate-limited retry (spec-build
+  D-078); `contracts/run-sequence.md` records that fast mode runs no
+  triage or cross-lens spawn and that a `fix-review` finding enters
+  `tracked` as `fix-review-N` (`fix: pending`, unconfirmed) for the
+  next fixer round (D-034).
+- Adds `references/model-steps.md` (linked from `SKILL.md`) documenting
+  the brief grammar and per-harness routing (spec-design D-101).
+
+Migration: re-run `bash tools/sync.sh` to install the updated panel
+briefs. Existing review state files and reports remain valid.
+
 ## 0.2.0 — 2026-11-27
 
 The oracle checks the tools report in code: `O handshake --role

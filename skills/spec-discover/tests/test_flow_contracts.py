@@ -90,9 +90,48 @@ class PanelContractTests(unittest.TestCase):
         fm = body.split("---", 2)[1]
         self.assertIn("name: spec-panelist", fm)
         self.assertIn("model: inherit", fm)
+        self.assertNotIn("model-step:", fm)
+        self.assertIn("effort: high", fm)
         self.assertIn("tools: Read, Grep, Glob", fm)
         for banned in ("  - Write\n", "  - Edit\n", "  - Agent\n"):
             self.assertIn(banned, fm, "lenses never edit or spawn")
+
+    def test_researcher_brief_is_def_generator_compatible(self):
+        body = read("agents/researcher.md")
+        self.assertTrue(body.startswith("---\n"), "no frontmatter")
+        fm = body.split("---", 2)[1]
+        self.assertIn("name: spec-researcher", fm)
+        self.assertIn("model: inherit", fm)
+        self.assertNotIn("model-step:", fm)
+        self.assertIn("effort: medium", fm)
+        self.assertIn("tools: Read, Grep, Glob, WebSearch, WebFetch", fm)
+        for banned in ("  - Write\n", "  - Edit\n", "  - Agent\n",
+                       "  - Task\n", "  - SendMessage\n", "  - NotebookEdit\n"):
+            self.assertIn(banned, fm, "researcher never edits or spawns")
+
+    def test_stage_2a_names_researcher_brief_and_header_pair(self):
+        for rel in ("SKILL.md", "contracts/run.md"):
+            text = read(rel)
+            with self.subTest(doc=rel):
+                self.assertIn("`spec-researcher`", text)
+                self.assertIn("`agents/researcher.md`", text)
+        run_md = read("contracts/run.md")
+        self.assertIn("`- Model step: standard`", run_md)
+        self.assertIn("`- Reasoning effort: medium`", run_md)
+
+    def test_run_contract_pins_panelist_model_step_and_effort_pair(self):
+        body = read("contracts/run.md")
+        section = body.split(
+            "## The stage-2 payload contract (every spawn, self-contained)", 1
+        )[1].split("\n## ", 1)[0]
+        self.assertIn("1. The model-step and reasoning-effort header pair:",
+                      section)
+        self.assertIn("`- Model step: standard`", section)
+        self.assertIn("`- Reasoning effort: high`", section)
+        self.assertLess(
+            section.index("`- Model step: standard`"),
+            section.index("2. The problem restatement:"))
+        self.assertIn("in place of items 3\u20134.", section)
 
 
 class ArtifactContractTests(unittest.TestCase):

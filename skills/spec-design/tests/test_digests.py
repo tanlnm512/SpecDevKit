@@ -379,7 +379,7 @@ class LineGrammarTests(unittest.TestCase):
         # digest file; the schema reads `digest:` lines only, so the
         # line changes neither a verdict nor the fields
         line = ("provenance: run r-1a2b · role implementer · lens build · "
-                "model sonnet · harness zcode · payload 3fa9c21d4e5b · "
+                "model inherit · harness zcode · payload 3fa9c21d4e5b · "
                 "input 9b8c7d6e5f4a · "
                 "recorded 2026-11-26T10:00:00.000000+00:00")
         for role, variant, valid, *_ in LINES:

@@ -5,6 +5,29 @@ door of the split spec suite (spec-to-prod-split): repo scouting +
 requirement grilling to a validated `specs/<name>/intent.md`, hard
 stop — the docset is spec-shape's, execution spec-execute's.
 
+## 0.3.0 — 2026-12-02
+
+Quality-first model-step and reasoning-effort assignments land on
+`spec-analyst`, alongside the shared engine's payload pair, run-ledger
+columns, wave-width bound, and model-steps reference.
+
+- `spec-analyst` moves from `model: sonnet` to `model: inherit` with
+  `effort: high`; the `intent` payload overrides reasoning effort to
+  `medium` (D-028, spec-design D-100).
+- Shared engine (`graph.py`, `specstate.py`): every spawn payload
+  carries `- Model step:` and `- Reasoning effort:` and supports
+  `{effort}` in `--runner` templates (spec-design D-098); `wave` and
+  `digest` ledger rows record `model_step` and `reasoning_effort`
+  (D-027, spec-design D-099); wave spawns default to at most 5 payloads
+  per message (`--wave-width N`, `0` lifts) (spec-design D-102).
+- Adds `references/model-steps.md` (linked from `SKILL.md`) documenting
+  the brief grammar and per-harness routing (spec-design D-101).
+
+Migration: re-run `bash tools/sync.sh` to install the updated
+`spec-analyst` brief. Existing `intent.md` files and prior run-ledger
+rows remain valid; new ledger rows carry `model_step` and
+`reasoning_effort`.
+
 ## 0.2.0 — 2026-11-27
 
 The digest contract tightens: the tools report is read from the

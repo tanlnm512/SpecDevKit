@@ -13,7 +13,7 @@ description: >-
   (spec-build).
 metadata:
   owner: platform-core
-  version: "0.2.0"
+  version: "0.3.0"
 ---
 
 # spec-review — gated, confirmed code review (with optional fix loop)
@@ -256,7 +256,8 @@ prints one JSON object, and `status: error` stops the run.
 report data, role table, order: read it before the first `O` call.
 Phases: `O scope … --include-gate` → `O run-init` (the checkpoint
 starts) → `O systems` → the scout ask → the review wave
-(`O ask`) → triage per lens → cross-lens → confirm each kept finding →
+(`O ask`) → triage per lens → cross-lens → confirm each kept finding
+(batches of ≤ 5 per message, in kept order) →
 the final ask → `O report --kind review`; when fixing, per round
 `O fix-snapshot` → fixer → `O fix-check` → `O gate` → verify →
 fix-review, then `O report --kind fix`. `O run-save --run-dir D
@@ -284,7 +285,8 @@ over, so there is no report to check.
 
 **Mode** — `auto` (default) is `fast` when scope's `fast_mode_default`
 holds (≤ 400 added lines, ≤ 5 files), else `full`: three lenses, each
-kept finding confirmed independently. `fast` findings are self-checked.
+kept finding confirmed independently (batches of ≤ 5). `fast` findings
+are self-checked.
 
 ## Launch discipline
 
@@ -326,4 +328,6 @@ are the standing live-eval scenarios with a seeded-bug answer key;
 template; `decisions/` holds the panel's ADRs, `diagrams/` the flow
 graph, `observations/open-items.md` the living open-items list;
 `scripts/skill-dir.sh` prints the active skill dir: the first installed
-copy across the harness roots, project roots before home.
+copy across the harness roots, project roots before home. Model steps
+and reasoning effort for spawned payloads are defined in
+`references/model-steps.md`.

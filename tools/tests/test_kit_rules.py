@@ -43,6 +43,8 @@ ANCHORS = (
     "not final; do not stop on it",
     "up to three times",
     "blocked: <tool> did not answer",
+    "cooldown pause",
+    "cooldown: <duration>",
     "Never work around it",
     "never a failed check",
     "not run: <why>",
@@ -164,8 +166,8 @@ class KitRulesWiringTests(unittest.TestCase):
 
     def test_brainstorming_panel_carries_no_engineering_rules(self):
         # the lenses are read-only and never receive the rules
-        for rel in ("agents/panelist.md", "protocol/lenses.md",
-                    "protocol/panel-protocol.md"):
+        for rel in ("agents/panelist.md", "agents/researcher.md",
+                    "protocol/lenses.md", "protocol/panel-protocol.md"):
             text = (SBR / rel).read_text(encoding="utf-8")
             self.assertNotIn(SECTION_HEADING, text, rel)
 

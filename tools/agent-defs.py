@@ -17,7 +17,10 @@ Targets:
   lists a matching Claude tool; task always deny — "no agent spawns
   another" from protocol/shared-protocol.md). model omitted
   (inherit): opencode wants provider-prefixed model IDs the source
-  briefs don't carry. Skills reach opencode through the
+  briefs don't carry. `model-step` and `effort` are omitted too —
+  neither is expressible in an opencode def without a provider-qualified
+  model id; the step rides the spawn call, and a brief carrying the
+  marker gets one stdout notice. Skills reach opencode through the
   ~/.agents/skills compatibility root it already scans — only defs need
   generating.
 
@@ -26,7 +29,10 @@ Targets:
   (validated ^[a-z0-9-_]+$), description, model: inherit ALWAYS —
   pinning Factory model IDs guessed from Claude family names would risk
   a DroidValidator load error on every wrong guess; model steps belong
-  on the Task call (complexity), not the def. Tools mapped Read/Grep/
+  on the Task call (complexity), not the def. `model-step` and `effort`
+  are never written: `reasoningEffort` is ignored under `model:
+  inherit`, and the step rides the Task call's `complexity`; a brief
+  carrying either gets one stdout notice. Tools mapped Read/Grep/
   Glob -> same, Bash -> Execute, Write -> Create, Edit -> Edit,
   WebSearch/WebFetch -> WebSearch/FetchUrl; Skill is auto-included by
   droid, NotebookEdit has no equivalent (both dropped); a mapped set
@@ -43,16 +49,30 @@ Targets:
   edit; task always deny — "no agent spawns another" from
   protocol/shared-protocol.md, made mechanical). model omitted: Kilo wants
   provider-prefixed model IDs the source briefs don't carry, so the
-  agent inherits the session default. Skills reach Kilo through the
-  ~/.agents/skills compatibility root it scans natively — only defs need
-  generating.
+  agent inherits the session default. `model-step` and `effort` are
+  never forwarded — Kilo passes a key it does not know on to the
+  provider — so the def is built from nothing but the lines above; a
+  brief carrying the marker gets one stdout notice. Skills reach Kilo
+  through the ~/.agents/skills compatibility root it scans natively —
+  only defs need generating.
 
 - agy       --out <repo-root>/agents — Antigravity plugin personas.
   agy reads Claude-style frontmatter natively, so the def is a
-  byte-verbatim copy of the brief. Unlike the other targets this output
-  is COMMITTED: the repo root is the plugin that `agy plugin install`
-  copies wholesale, so sync.sh regenerates it into the repo and it
-  ships with the tree.
+  byte-verbatim copy of the brief. It validates nothing: the grammar
+  gate is omp-defs.py's, which sync.sh runs first (below). Unlike the
+  other targets this output is COMMITTED: the repo root is the plugin
+  that `agy plugin install` copies wholesale, so sync.sh regenerates it
+  into the repo and it ships with the tree.
+
+Brief grammar: the values a brief may carry under `model`, `model-step`
+and `effort` are allow-listed once, in tools/brief_grammar.py, and this
+tool refuses what it cannot render. parse() stays total (it runs when
+the test modules import); the gate sits in the staging loop, before the
+first write: an off-grammar token exits non-zero naming the file and
+the token. sync.sh renders omp in its preflight unconditionally, so one
+refused token stops the whole sync — "PREFLIGHT FAILED — nothing was
+written" — before the byte-copy installs (Claude, agy), which have no
+generator of their own to refuse.
 
 Output discipline: the complete set is rendered into a staging dir and
 planned against the destination before the first write, and each file
@@ -87,6 +107,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import brief_grammar
 import ownership
 
 FM = re.compile(r"\A---\n(.*?)\n---\n", re.S)
@@ -113,8 +134,11 @@ KILO_PERMS = {  # kilo permission tool key <- enabling Claude tools
 
 
 def parse(source: Path):
-    """(name, one-line description, {model,tools,effort}, body) from a
-    Claude-style frontmatter block — the same shape omp-defs.py parses."""
+    """(name, one-line description, {model,model-step,tools,effort}, body)
+    from a Claude-style frontmatter block — the same shape omp-defs.py
+    parses. Total on a brief's grammar — a value outside the allow-list
+    is returned as written, for the staging loop's gate to refuse — and
+    exits only on a brief with no frontmatter or no name/description."""
     text = source.read_text()
     m = FM.match(text)
     if not m:
@@ -136,7 +160,7 @@ def parse(source: Path):
         elif top_level:
             folded = False
             key, _, val = line.partition(":")
-            if key in ("model", "tools", "effort"):
+            if key in brief_grammar.KEYS or key == "tools":
                 fields[key] = val.strip()
     if not name or not desc:
         sys.exit(f"{source}: missing name/description")
@@ -184,6 +208,33 @@ def render_kilo(name, desc, fields, body):
 
 TARGETS = {"opencode": render_opencode, "droid": render_droid,
            "kilo": render_kilo, "agy": None}
+
+# Grammar lines each dialect cannot carry, and why. Said once per brief
+# on stdout — the omission is by design, never silent. agy is a byte copy
+# and carries both lines; omp renders both (omp-defs.py).
+OMITTED = {
+    "opencode": (("model-step",),
+                 "not expressible in an opencode def; it rides the "
+                 "spawn call"),
+    "droid": (("model-step", "effort"),
+              "inert in a droid def under model: inherit; the step rides "
+              "the Task call's complexity"),
+    "kilo": (("model-step",),
+             "not expressible in a kilo def and never forwarded (Kilo "
+             "passes an unknown key on to the provider); it rides the "
+             "spawn call"),
+}
+
+
+def omitted_notice(target: str, fields: dict, name: str) -> list:
+    """The stdout notice for a brief carrying a grammar line this
+    dialect cannot render — [] when it carries none."""
+    keys, why = OMITTED[target]
+    dropped = [f"`{k}: {fields[k]}`" for k in keys if fields.get(k)]
+    if not dropped:
+        return []
+    return [f"notice {target} def {name}: {' and '.join(dropped)} "
+            f"omitted — {why}"]
 
 
 def put(stage: Path, outd: Path, name: str):
@@ -240,12 +291,16 @@ def main(argv=None):
     try:
         # Full render into staging before the first destination write: a
         # bad role aborts with --out untouched.
-        names = []
+        names, notices = [], []
         for p in roles:
             if target == "agy":
                 (stage / p.name).write_bytes(p.read_bytes())  # byte-verbatim persona
             else:
                 name, desc, fields, body = parse(p)
+                # The grammar gate, ahead of the first write: an
+                # off-grammar token exits non-zero naming the file.
+                brief_grammar.check(fields, p)
+                notices += omitted_notice(target, fields, p.name)
                 (stage / p.name).write_bytes(TARGETS[target](
                     name, desc, fields, body).encode())
             names.append(p.name)
@@ -275,6 +330,9 @@ def main(argv=None):
             return 1
 
         outd.mkdir(parents=True, exist_ok=True)
+        # said here, not during staging: a refused run has printed none
+        for line in notices:
+            print(line)
         written = []
         for d in planned:
             if d.kind == ownership.UNCHANGED:

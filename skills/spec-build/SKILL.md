@@ -10,7 +10,7 @@ description: >-
   diff, or delivery — not for general code review (spec-review).
 metadata:
   owner: platform-core
-  version: "0.3.0"
+  version: "0.4.0"
 ---
 
 # spec-build — execution: approved docset → delivered commit
@@ -90,10 +90,11 @@ model step; a template without `{model}` stops `AWAITING ORCHESTRATOR`
 before that round is claimed. Two run budgets bound it
 — 30 spawns and 120 minutes by default; spawns count per run and per
 spec, minutes per run, with `--budget-spawns N` and `--budget-minutes
-N` to raise, lower or lift one with `0` — and a spent one parks
-`AWAITING HUMAN: run budget — <what> used <n> of <n>` before the wave
-(`mark.py claim` refuses on the same line); so does a wave whose
-claims would spend past one, before it is written. Anything else — a
+N` to raise, lower or lift one with `0` — and one width bound — at
+most 5 payloads per spawn message (`--wave-width N`, `0` for none). A
+spent budget parks `AWAITING HUMAN: run budget — <what> used <n> of
+<n>` before the wave (`mark.py claim` refuses on the same line); so
+does a wave whose claims would spend past one, before it is written. Anything else — a
 blocked or missing digest, red proofs, a failed runner — leaves the
 tasks CLAIMED and stops `AWAITING ORCHESTRATOR: execute` for you to
 settle.
@@ -154,8 +155,10 @@ rest of the wave and drops that task. Per round:
 1. Run the `mark.py claim --wave` line the emit prints — it claims
    exactly the emitted payloads' tasks (`(in-progress)` + claim stamp)
    or refuses a wave the frontier has outgrown.
-2. Spawn exactly the emitted payloads in ONE message — one developer
-   each; deferred and chained tasks come up on a later emit.
+2. Spawn the emitted payloads **at most 5 per message** (default; the
+   emit line says how many messages) — one developer each — and start
+   the next message as one lands. Deferred and chained tasks come up on
+   a later emit.
    **`Mode: fast`** (tiny only): spawn nothing — implement
    each payload yourself in task-id order, following its developer
    brief (digest file included); steps 3–4 are unchanged.
@@ -193,7 +196,10 @@ not answer is not a failed implementation**: when a developer
 session is lost, rate-limited or times out, the task's acceptance
 commands did not fail — nothing ran. Release the claim
 (`mark.py release <spec> T### --reason "blocked: <tool> did not answer: <what>"`),
-spawn the task again, and count the retries: three per task, then
+spawn the task again — after a cooldown pause when the spawn was
+rate-limited (`rules/engineering-rules.md` § Refusals and failed calls:
+the interval the error names, else one minute, then five; print
+`cooldown: <duration>`) — and count the retries: three per task, then
 stop and tell the owner which task, which error and how many times.
 A fix round opens only on failed implementation, a red acceptance
 command or proof that ran, or an auditor BLOCK — never on a call
@@ -226,7 +232,10 @@ the evidence file, so:
    the same note: its one exception to "never touch specs/".
 
 Four rounds spawn, the fifth failure stops. Rounds 1–3 run on the
-brief's model. A task failing on the same command in consecutive
+brief's model — rounds 2–3 keep round 1's step whether the developer is
+continued or re-spawned fresh: a re-spawn takes the brief's own
+`model:` line, never a step-up and never a step-down; the step-up is
+round 4's alone. A task failing on the same command in consecutive
 rounds is the earlier signal — its line prints `[watch: same failing
 command …]` from the second one, and the third prints
 `same-signature:` from `mark.py fail` — and the same-signature rule
@@ -374,6 +383,9 @@ is addressed as `spec <name>` — `/spec-build spec audit`,
 execute → tick-commit → archive; push, PR, tag, and publish are
 `/spec-ship` and `/spec-release`, each on the user's yes; deploy
 stays a human/CI action.
+
+Model steps and reasoning effort for spawned payloads are defined in
+`references/model-steps.md`.
 
 ## Telemetry
 

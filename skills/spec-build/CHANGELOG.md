@@ -5,6 +5,38 @@ back half of the split spec suite (spec-to-prod-split): implementer
 waves over approved task.md frontiers through the tick-commit gate —
 authoring is spec-shape's, intake spec-intent's.
 
+## 0.4.0 — 2026-12-02
+
+Quality-first model-step and reasoning-effort assignments land across
+execution and delivery roles, run-ledger and retro rows record them,
+wave spawns cap at five payloads per message, rate-limited retries take
+a named cooldown pause, and the light-form review lenses ship as twins.
+
+- `spec-developer` moves from `model: sonnet` to `model: inherit` with
+  `effort: high` (round 4 carries `step-up` / `high`; fix rounds 2–3
+  keep round 1's model step, D-080) and `spec-auditor` carries
+  `model-step: step-up` with `effort: high` (D-076, spec-design D-100).
+- `graph.py` emits `- Model step:` and `- Reasoning effort:` on every
+  payload and supports `{effort}` in `--runner` templates (spec-design
+  D-098); `wave`, `claim`, and `digest` ledger rows plus `retro.py`
+  record `model_step` and `reasoning_effort` (D-075, spec-design
+  D-099).
+- `graph.py` bounds wave spawns to at most 5 payloads per message by
+  default (`--wave-width N`, `0` lifts) (D-077, spec-design D-102);
+  rate-limited retries and re-spawns take a named cooldown pause
+  (`cooldown: <duration>`) before retrying (D-078).
+- Ships `spec-review-correctness`, `spec-review-security`,
+  `spec-review-quality`, and `protocol/panel-protocol.md` as
+  byte-identical twins of `spec-review` for the light-form delivery
+  pass over `reviewer-diff.patch` (D-079).
+- Adds `references/model-steps.md` (linked from `SKILL.md`) documenting
+  the brief grammar and per-harness routing (spec-design D-101).
+
+Migration: re-run `bash tools/sync.sh` to install the updated briefs
+and the newly shipped light-form review lens briefs. Existing approved
+docsets and prior run-ledger rows remain valid; new ledger rows carry
+`model_step` and `reasoning_effort`.
+
 ## 0.3.0 — 2026-11-27
 
 The headless run lands fix rounds; the run budgets are ceilings; a task

@@ -10,7 +10,8 @@ description: >-
   repo's observed conventions, each cited to evidence, and writes nothing.
   The payload names the lens. Spawned only by the spec-define
   or spec-design orchestrator; not a general code-search agent.
-model: sonnet
+model: inherit
+effort: high
 tools: Read, Grep, Glob, Bash, Write, Edit, WebSearch, WebFetch, Skill
 disallowedTools:
   - Agent

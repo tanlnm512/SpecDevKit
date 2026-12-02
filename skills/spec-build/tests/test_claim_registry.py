@@ -499,7 +499,7 @@ class ClaimRegistryTests(unittest.TestCase):
                 contextlib.redirect_stderr(io.StringIO()):
             rc, reason = graph._headless_execute_wave(
                 b, [graph.WrittenPayload(payloads[0], "implementer",
-                                         "execute", "sonnet")],
+                                         "execute", "inherit")],
                 f"{sys.executable} {runner}", 1, "r-head")
         self.assertEqual((rc, reason), (None, None))
         self.assertFalse(ran.exists())

@@ -648,10 +648,14 @@ def latest_digest(spec_dir: Path | str, task_id: str) -> dict | None:
 LEDGER_DIR = "runs"
 LEDGER_NAME = "ledger.jsonl"
 LEDGER_FIELDS = ("run", "wave", "task", "node", "role", "lens", "stem",
-                 "payload", "input", "model", "harness", "digest",
-                 "outcome", "tools-reported")
+                 "payload", "input", "model", "model_step",
+                 "reasoning_effort", "harness", "digest", "outcome",
+                 "tools-reported")
 UNKNOWN_HARNESS = "unknown"
 INHERIT_MODEL = "inherit"
+BRIEF_EFFORTS = ("low", "medium", "high")
+DEFAULT_MODEL_STEP = "standard"
+DEFAULT_EFFORT = "high"
 FRONTMATTER = re.compile(r"\A---\n.*?\n---\n", re.S)
 PROVENANCE_KEY = "provenance"
 PROVENANCE_FIELDS = ("run", "role", "lens", "model", "harness",
@@ -704,16 +708,52 @@ def digest_sha(text: str) -> str:
                  .encode("utf-8"))
 
 
-def brief_model(brief: Path | str) -> str | None:
-    """The brief's frontmatter `model:` value; `inherit` when the
-    frontmatter names none; None when there is no frontmatter to
-    read."""
+def _brief_fields(brief: Path | str) -> dict[str, str] | None:
+    """Top-level `model`, `model-step`, and `effort` frontmatter keys from
+    a brief, stripped; None when the brief has no frontmatter to read."""
     raw = _read_doc_text(brief)
     front = FRONTMATTER.match(raw) if raw else None
     if front is None:
         return None
-    m = re.search(r"^model:[ \t]*(\S+)", front.group(0), re.M)
-    return m.group(1) if m else INHERIT_MODEL
+    fields: dict[str, str] = {}
+    for line in front.group(0).splitlines()[1:-1]:
+        if line and line[0] not in (" ", "\t"):
+            key, _, val = line.partition(":")
+            if key in ("model", "model-step", "effort"):
+                fields[key] = val.strip()
+    return fields
+
+
+def brief_model(brief: Path | str) -> str | None:
+    """The brief's frontmatter `model:` value; `inherit` when the
+    frontmatter names none; None when there is no frontmatter to
+    read."""
+    fields = _brief_fields(brief)
+    if fields is None:
+        return None
+    return fields.get("model") or INHERIT_MODEL
+
+
+def brief_model_step(brief: Path | str) -> str | None:
+    """The model step a brief's frontmatter asks for: `step-up` when it
+    carries `model-step: step-up`, `economy` when `model: sonnet`, else
+    `standard`; None when there is no frontmatter to read."""
+    fields = _brief_fields(brief)
+    if fields is None:
+        return None
+    if fields.get("model-step"):
+        return "step-up"
+    return "economy" if fields.get("model") == "sonnet" else DEFAULT_MODEL_STEP
+
+
+def brief_effort(brief: Path | str) -> str | None:
+    """The reasoning effort a brief's frontmatter asks for: `low`,
+    `medium`, or `high`; None when absent, off-grammar, or unreadable."""
+    fields = _brief_fields(brief)
+    if fields is None:
+        return None
+    effort = fields.get("effort")
+    return effort if effort in BRIEF_EFFORTS else None
 
 
 def ledger_path(spec_dir: Path | str) -> Path:
@@ -861,6 +901,7 @@ def ledger_event(spec_dir: Path | str, *rows: dict) -> bool:
 
 BUDGET_SPAWNS = 30
 BUDGET_MINUTES = 120
+WAVE_WIDTH = 5  # payloads per spawn message (spec-design D-102, spec-build D-077); 0 lifts
 BUDGET_STOP = "AWAITING HUMAN: run budget — "
 BUDGET_STOP_TAIL = (
     "   why it matters (medium): the budget is the ceiling an "
@@ -1184,6 +1225,7 @@ def _sweep_digest(path: Path, wave: int, rows: list[dict],
     facts = {name: request.get(name) or fallback for name, fallback in (
         ("run", None), ("role", payload_role), ("lens", None),
         ("payload", None), ("input", None), ("model", None),
+        ("model_step", None), ("reasoning_effort", None),
         ("harness", UNKNOWN_HARNESS))}
     facts.update(wave=wave, task=named.group(1) if named else None,
                  stem=path.stem, digest=digest_sha(text))

@@ -7,7 +7,8 @@ description: >-
   Writes code and tests only — never any file under specs/ — and never
   commits: it returns a digest and a suggested commit line. Spawned only by
   the spec-build orchestrator, one task per spawn.
-model: sonnet
+model: inherit
+effort: high
 tools: Read, Grep, Glob, Bash, Write, Edit
 disallowedTools:
   - Agent
@@ -212,6 +213,10 @@ you act on it.
   work is wrong. Run the same call again up to three times, pausing
   between tries; if it still does not answer, stop and report
   `blocked: <tool> did not answer: <error>`. Never turn it into a result.
+  A rate limit takes a **cooldown pause** before the retry: the interval
+  the error names, otherwise one minute before the second try and five
+  minutes before the third; say `cooldown: <duration>` in your run output,
+  never a bare re-spawn.
 - **Stop and report**: a refusal by policy. Permission denied, a guard, a
   hook, the boundary of your scope. Never work around it; report its exact
   text and stop.

@@ -4,6 +4,23 @@ Release history. The skill began life 2026-11-11 as the integration
 phase of the SpecDevKit suite: the span spec-build leaves to the user
 — from the delivered commit to a merged pull request.
 
+## 0.3.0 — 2026-12-02
+
+Quality-first model-step and reasoning-effort assignments land on
+`spec-integrator`, alongside the per-mode payload header pair and the
+shared model-steps reference.
+
+- `spec-integrator` keeps `model: inherit` and adds `effort: high`;
+  `contracts/run.md` carries `- Model step:` and `- Reasoning effort:`
+  on every integrator payload (`standard` / `medium` for `pr-text`,
+  `step-up` / `high` for `threads`) (D-011, spec-design D-100).
+- Adds `references/model-steps.md` (linked from `SKILL.md`) documenting
+  the brief grammar and per-harness routing (spec-design D-101).
+
+Migration: re-run `bash tools/sync.sh` to install the updated
+`spec-integrator` brief. Existing delivered specs and PR records are
+untouched.
+
 ## 0.2.0 — 2026-11-27
 
 The digest contract tightens: the tools report is read from the

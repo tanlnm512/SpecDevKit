@@ -1016,5 +1016,40 @@ class SkillDirTests(unittest.TestCase):
         self.assertIn("no spec-ship skill dir", r.stderr)
 
 
+class IntegratorPayloadContractTests(unittest.TestCase):
+    """The integrator brief assignment and per-mode payload header pair
+    (D-011): spec-ship ships no payload builder, so contracts/run.md is
+    the sole carrier."""
+
+    def test_integrator_brief_and_payload_pair_are_pinned(self):
+        skill = REPO_ROOT / "skills" / "spec-ship"
+        fm = (skill / "agents" / "integrator.md").read_text(
+            encoding="utf-8").split("---", 2)[1]
+        self.assertRegex(fm, r"(?m)^model: inherit$")
+        self.assertRegex(fm, r"(?m)^effort: high$")
+        self.assertNotRegex(fm, r"(?m)^model-step:")
+
+        contract = (skill / "contracts" / "run.md").read_text(
+            encoding="utf-8")
+        section = contract.split(
+            "## The integrator payload (every spawn, self-contained)", 1
+        )[1].split("\n## ", 1)[0]
+        self.assertIn("1. `Mode: pr-text` or `Mode: threads`.", section)
+        self.assertIn(
+            "- `pr-text` — `- Model step: standard` and "
+            "`- Reasoning effort: medium`.",
+            section)
+        self.assertIn(
+            "- `threads` — `- Model step: step-up` and "
+            "`- Reasoning effort: high`.",
+            section)
+        self.assertLess(
+            section.index("1. `Mode: pr-text`"),
+            section.index("- Model step: standard"))
+        self.assertLess(
+            section.index("- Reasoning effort: high"),
+            section.index("protocol/ship-protocol.md"))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
