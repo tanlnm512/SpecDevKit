@@ -9,6 +9,7 @@ description: >-
   never tech-spec.md, plan.md, or task.md. Spawned only by the
   spec-design orchestrator.
 model: inherit
+effort: high
 tools: Read, Grep, Glob, Bash, Write, Edit, Skill
 disallowedTools:
   - Agent

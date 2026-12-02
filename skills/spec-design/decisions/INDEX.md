@@ -16,4 +16,4 @@ missing files.
 | D-006 | `006-parallel-by-default.md` | monolith — parallel waves |
 | D-006 | `006-command-rename-spec-gen-alias-removal.md` | split — `/spec-gen` rename |
 
-New decisions continue from the highest number (D-099 is the latest).
+New decisions continue from the highest number (D-100 is the latest).

@@ -8,6 +8,7 @@ description: >-
   file writes. Returns only its digest. Spawned fresh, in parallel, from
   the spec-discover session; never invoked alone by the user.
 model: inherit
+effort: high
 tools: Read, Grep, Glob
 disallowedTools:
   - Write

@@ -10,6 +10,7 @@ description: >-
   runs git or the repo's test suites. Spawned fresh by the spec-review
   skill's fix loop, one per tracked finding per round.
 model: inherit
+effort: high
 tools: Read, Grep, Glob
 disallowedTools:
   - Write

@@ -10,6 +10,7 @@ description: >-
   command, posts nothing, and edits nothing — its digest is the whole
   deliverable. Spawned only by the spec-ship orchestrator.
 model: inherit
+effort: high
 tools: Read, Grep, Glob
 disallowedTools:
   - Write

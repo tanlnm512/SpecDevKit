@@ -7,7 +7,8 @@ description: >-
   Writes code and tests only — never any file under specs/ — and never
   commits: it returns a digest and a suggested commit line. Spawned only by
   the spec-build orchestrator, one task per spawn.
-model: sonnet
+model: inherit
+effort: high
 tools: Read, Grep, Glob, Bash, Write, Edit
 disallowedTools:
   - Agent

@@ -172,6 +172,8 @@ class IntentFlowTests(unittest.TestCase):
         payloads = sorted((self.spec_dir / "spawns").glob("*/analyst.md"))
         self.assertEqual(len(payloads), 1)
         text = payloads[0].read_text(encoding="utf-8")
+        self.assertIn("- Model step: standard\n- Reasoning effort: medium\n",
+                      text)
         self.assertIn("## Carried lens — intent ", text)
         self.assertIn("The idea: NOT RECORDED", text)
 

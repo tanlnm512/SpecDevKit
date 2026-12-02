@@ -90,9 +90,25 @@ class PanelContractTests(unittest.TestCase):
         fm = body.split("---", 2)[1]
         self.assertIn("name: spec-panelist", fm)
         self.assertIn("model: inherit", fm)
+        self.assertNotIn("model-step:", fm)
+        self.assertIn("effort: high", fm)
         self.assertIn("tools: Read, Grep, Glob", fm)
         for banned in ("  - Write\n", "  - Edit\n", "  - Agent\n"):
             self.assertIn(banned, fm, "lenses never edit or spawn")
+
+    def test_run_contract_pins_panelist_model_step_and_effort_pair(self):
+        body = read("contracts/run.md")
+        section = body.split(
+            "## The stage-2 payload contract (every spawn, self-contained)", 1
+        )[1].split("\n## ", 1)[0]
+        self.assertIn("1. The model-step and reasoning-effort header pair:",
+                      section)
+        self.assertIn("`- Model step: standard`", section)
+        self.assertIn("`- Reasoning effort: high`", section)
+        self.assertLess(
+            section.index("`- Model step: standard`"),
+            section.index("2. The problem restatement:"))
+        self.assertIn("in place of items 3\u20134.", section)
 
 
 class ArtifactContractTests(unittest.TestCase):

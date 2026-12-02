@@ -12,6 +12,7 @@ description: >-
   names. Spawned fresh by the spec-review skill's confirm stage, one
   per kept finding.
 model: inherit
+effort: high
 tools: Read, Grep, Glob
 disallowedTools:
   - Write

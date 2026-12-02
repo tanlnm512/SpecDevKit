@@ -1121,6 +1121,18 @@ class JudgeBriefTests(unittest.TestCase):
                     self.assertTrue(d["ask"])
 
     def test_reader_briefs_grant_files_only(self):
+        # D-035: every reader inherits except scout (`sonnet`); correctness
+        # and security carry `model-step: step-up`; scout runs at `effort:
+        # medium` and every other brief runs at `effort: high`.
+        expected_grammar = {
+            "spec-review-scout.md": ("sonnet", None, "medium"),
+            "spec-review-correctness.md": ("inherit", "step-up", "high"),
+            "spec-review-security.md": ("inherit", "step-up", "high"),
+            "spec-review-quality.md": ("inherit", None, "high"),
+            "spec-review-confirmer.md": ("inherit", None, "high"),
+            "spec-review-verifier.md": ("inherit", None, "high"),
+            "spec-review-fixer.md": ("inherit", None, "high"),
+        }
         head = {}
         for brief in READER_BRIEFS:
             with self.subTest(brief=brief):
@@ -1128,7 +1140,13 @@ class JudgeBriefTests(unittest.TestCase):
                 self.assertTrue(head[brief].startswith("---\n"))
                 self.assertRegex(head[brief], r"(?m)^name: " + re.escape(brief[:-3]) + r"$")
                 self.assertRegex(head[brief], r"(?m)^description:")
-                self.assertRegex(head[brief], r"(?m)^model: inherit$")
+                model, step, effort = expected_grammar[brief]
+                self.assertRegex(head[brief], r"(?m)^model: " + re.escape(model) + r"$")
+                if step:
+                    self.assertRegex(head[brief], r"(?m)^model-step: " + re.escape(step) + r"$")
+                else:
+                    self.assertNotRegex(head[brief], r"(?m)^model-step:")
+                self.assertRegex(head[brief], r"(?m)^effort: " + re.escape(effort) + r"$")
                 self.assertRegex(head[brief], r"(?m)^tools: Read, Grep, Glob$")
                 for tool in ("Bash", "Write", "Edit"):
                     self.assertRegex(head[brief], r"(?m)^  - " + tool + r"$")
@@ -1136,6 +1154,9 @@ class JudgeBriefTests(unittest.TestCase):
         shipped = sorted(p.name for p in AGENTS_DIR.glob("spec-review-*.md"))
         self.assertEqual(shipped, sorted(READER_BRIEFS + ("spec-review-fixer.md",)))
         fixer = (AGENTS_DIR / "spec-review-fixer.md").read_text(encoding="utf-8").split("\n---\n", 1)[0]
+        self.assertRegex(fixer, r"(?m)^model: inherit$")
+        self.assertNotRegex(fixer, r"(?m)^model-step:")
+        self.assertRegex(fixer, r"(?m)^effort: high$")
         self.assertRegex(fixer, r"(?m)^tools: Read, Grep, Glob, Bash, Write, Edit$")
 
     def test_unreadable_brief_is_an_error_never_an_inline_fallback(self):

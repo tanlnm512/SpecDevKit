@@ -12,6 +12,7 @@ description: >-
   paths this change must not touch is outOfScope, never made.
   Spawn from the spec-review skill fix loop.
 model: inherit
+effort: high
 tools: Read, Grep, Glob, Bash, Write, Edit
 disallowedTools:
   - Agent

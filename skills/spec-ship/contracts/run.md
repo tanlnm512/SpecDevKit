@@ -120,9 +120,12 @@ general-purpose spawn leads with the `agents/integrator.md` body
 (frontmatter stripped, byte-verbatim), then the same inputs.
 
 1. `Mode: pr-text` or `Mode: threads`.
-2. The absolute path of `protocol/ship-protocol.md`, read in full.
-3. The repo root and the spec dir, absolute.
-4. The mode's data, labelled as untrusted where it is:
+2. The model-step and reasoning-effort header pair, keyed by mode (D-011):
+   - `pr-text` — `- Model step: standard` and `- Reasoning effort: medium`.
+   - `threads` — `- Model step: step-up` and `- Reasoning effort: high`.
+3. The absolute path of `protocol/ship-protocol.md`, read in full.
+4. The repo root and the spec dir, absolute.
+5. The mode's data, labelled as untrusted where it is:
    - `pr-text` — the `pr-body --json` object.
    - `threads` — the `comments --json` object.
 

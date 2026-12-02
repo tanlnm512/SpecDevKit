@@ -3693,7 +3693,26 @@ class PayloadModelStepEffortTests(unittest.TestCase):
             text = graph.build_payload(item, spec_dir, Path(tmp), wave=1)
             self.assertIsNotNone(text)
             header = text.split("## Input payload", 1)[0]
-            self.assertIn("- Reasoning effort: medium\n", header)
+            self.assertIn("- Model step: standard\n- Reasoning effort: medium\n",
+                          header)
+
+    def test_auditor_and_analyst_nodes_resolve_quality_first_steps(self):
+        # D-100: analyst moved from sonnet to inherit (effort high, with
+        # intent/constitution overridden to medium); auditor carries
+        # model-step: step-up and effort: high.
+        expected = {
+            "research": ("standard", "high"),
+            "constitution": ("standard", "medium"),
+            "tech": ("standard", "high"),
+            "plan": ("standard", "high"),
+            "qa": ("standard", "high"),
+            "tasks": ("standard", "high"),
+            "approve": ("step-up", "high"),
+        }
+        for node, want in expected.items():
+            with self.subTest(node=node):
+                item = graph.repair_item(node)
+                self.assertEqual(graph.payload_step_effort(item), want)
 
     def test_substitute_replaces_effort_beside_model(self):
         out = graph.substitute(

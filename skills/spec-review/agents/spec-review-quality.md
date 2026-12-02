@@ -12,6 +12,7 @@ description: >-
   spec-review skill — you hold no shell, so it hands you the diff as a
   file.
 model: inherit
+effort: high
 tools: Read, Grep, Glob
 disallowedTools:
   - Write

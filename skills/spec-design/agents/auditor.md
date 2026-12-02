@@ -11,6 +11,8 @@ description: >-
   the entire deliverable. Spawned only by the spec-design or spec-build
   orchestrator.
 model: inherit
+model-step: step-up
+effort: high
 tools: Read, Grep, Glob
 disallowedTools:
   - Write

@@ -4,16 +4,17 @@ generator. Run via tools/tests/run.sh (needs Python >= 3.10).
 omp-defs.py derives everything (tools/model/thinking-level) by parsing
 each source role's own Claude-style frontmatter directly — there is no
 per-role table in the tool to test in isolation, so these tests exercise
-it against the spec trio's real shipped agents/*.md (the five
+it against every skill's real shipped agents/*.md (all 15 distinct
 archetype briefs, staged into one skill dir), the same files
 tools/sync.sh feeds it. The generator has no skill-specific branch;
 test_second_skill_needs_no_new_code proves that on a synthetic skill.
 
 The model step and the reasoning effort are read through the kit's
 brief grammar (tools/brief_grammar.py holds the allow-lists; its own
-suite is test_brief_grammar.py). No shipped brief carries `model-step:`
-or `effort:` yet, so the rendering and the gate are exercised here on
-synthetic briefs through the real parse()+render().
+suite is test_brief_grammar.py). Every shipped brief carries its
+quality-first assignment (`model:`, optional `model-step: step-up`, and
+`effort:`), and additional edge cases and the refusal gate are
+exercised on synthetic briefs through the real parse()+render().
 """
 import atexit
 import hashlib
@@ -28,13 +29,14 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 def staged_archetypes() -> Path:
-    """The spec trio's five archetypes in one skill dir — each skill
-    ships only its span's subset, byte-shared where they overlap."""
+    """Every skill's shipped briefs in one skill dir — shared briefs
+    (analyst.md, auditor.md) are byte-identical across their skills."""
     root = Path(tempfile.mkdtemp(prefix="archetypes-"))
     atexit.register(shutil.rmtree, root, ignore_errors=True)
     agents = root / "agents"
     agents.mkdir()
-    for skill in ("spec-define", "spec-design", "spec-build"):
+    for skill in ("spec-discover", "spec-define", "spec-design", "spec-build",
+                  "spec-review", "spec-ship", "spec-release"):
         for f in (REPO_ROOT / "skills" / skill / "agents").glob("*.md"):
             shutil.copyfile(f, agents / f.name)
     return root
@@ -126,35 +128,60 @@ def run_gen_rc(skill: Path, out: Path):
 
 
 class ModelTierTests(unittest.TestCase):
-    def test_tiered_set_matches_decisions_012_and_016(self):
-        """A real `model:` value other than `inherit` in the Claude-side
-        frontmatter is the tiering signal, read from the shipped files."""
+    def test_tiered_set_matches_quality_first_assignment(self):
+        """Economy roles carry `model: sonnet`; step-up roles carry
+        `model-step: step-up` beside `model: inherit`; every other
+        shipped role inherits standard (spec-design D-100)."""
+        self.assertEqual(len(_ROLE_FIELDS), 15)
         tiered = {n for n, f in _ROLE_FIELDS.items()
                   if f.get("model") and f["model"] != "inherit"}
-        self.assertEqual(tiered, {"spec-analyst", "spec-developer"})
+        self.assertEqual(tiered, {"spec-review-scout"})
+        stepped = {n for n, f in _ROLE_FIELDS.items()
+                   if f.get("model-step") == "step-up"}
+        self.assertEqual(stepped, {
+            "spec-auditor", "spec-review-correctness",
+            "spec-review-security", "spec-release-manager"})
 
     def test_model_alias_is_quoted(self):
         """`@`-prefixed values are not valid unquoted YAML plain scalars
         (`@` is a reserved indicator) — an unquoted line is a parse
         hazard, not just a style nit."""
-        model_line = next(l for l in fm_lines("analyst")
+        scout_model = next(l for l in fm_lines("spec-review-scout")
                            if l.startswith("model:"))
-        self.assertEqual(model_line, 'model: "@smol"')
-
-    def test_non_tiered_roles_have_no_model_line(self):
-        for name in ("auditor", "architect", "tester"):
+        self.assertEqual(scout_model, 'model: "@smol"')
+        for name in ("auditor", "spec-review-correctness",
+                     "spec-review-security", "release-manager"):
+            with self.subTest(role=name):
+                model_line = next(l for l in fm_lines(name)
+                                  if l.startswith("model:"))
+                self.assertEqual(model_line, 'model: "@slow"')
+        # analyst and developer moved from sonnet to inherit (no model line)
+        for name in ("analyst", "developer"):
             self.assertFalse(
                 any(l.startswith("model:") for l in fm_lines(name)), name)
 
-    def test_thinking_level_unaffected_by_model_tier(self):
-        """spec-analyst and spec-developer get the cheap model; the other
-        roles inherit. The tier never sets thinking depth."""
-        self.assertTrue(any(l.startswith("model:")
-                            for l in fm_lines("developer")))
-        # no archetype carries `effort:`; thinking depth stays the harness default
-        for name in ("analyst", "developer", "architect", "tester", "auditor"):
-            self.assertFalse(any(l.startswith("thinking-level:")
-                                 for l in fm_lines(name)), name)
+    def test_non_tiered_roles_have_no_model_line(self):
+        for name in ("analyst", "developer", "architect", "tester",
+                     "panelist", "integrator", "spec-review-quality",
+                     "spec-review-fixer", "spec-review-confirmer",
+                     "spec-review-verifier"):
+            with self.subTest(role=name):
+                self.assertFalse(
+                    any(l.startswith("model:") for l in fm_lines(name)), name)
+
+    def test_thinking_level_follows_effort_never_model_tier(self):
+        """`thinking-level:` follows each brief's own `effort:` line —
+        never the model step (`@smol`, inherit, or `@slow`)."""
+        expected_effort = {
+            "spec-review-scout": "medium",
+        }
+        for path in sorted((SKILL / "agents").glob("*.md")):
+            stem = path.stem
+            want = expected_effort.get(stem, "high")
+            with self.subTest(role=stem):
+                levels = [l for l in fm_lines(stem)
+                          if l.startswith("thinking-level:")]
+                self.assertEqual(levels, [f"thinking-level: {want}"])
 
 
 class BriefGrammarRenderTests(unittest.TestCase):
