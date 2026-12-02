@@ -3645,5 +3645,54 @@ class ClaimRegistryTests(unittest.TestCase):
             p.wait()
 
 
+class PayloadModelStepEffortTests(unittest.TestCase):
+    """Universal `- Model step:` and `- Reasoning effort:` payload pair
+    and `{effort}` runner placeholder (spec-design D-098)."""
+
+    def test_model_steps_table_covers_every_spawn_node(self):
+        expected = {
+            "intent", "research", "constitution", "tech", "design",
+            "plan", "qa", "tasks", "approve", "execute", "tick-commit",
+        }
+        self.assertEqual(set(graph.MODEL_STEPS), expected)
+        self.assertEqual(graph.MODEL_STEPS["intent"], (None, "medium"))
+        self.assertEqual(graph.MODEL_STEPS["constitution"], (None, "medium"))
+
+    def test_build_payload_emits_step_and_effort_after_skill_dir(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            spec_dir = Path(tmp) / "specs" / "demo"
+            spec_dir.mkdir(parents=True)
+            (spec_dir / "spec.md").write_text(
+                "# Spec\n\n**Status**: draft\n", encoding="utf-8")
+            item = graph.repair_item("tech")
+            text = graph.build_payload(item, spec_dir, Path(tmp), wave=1)
+            self.assertIsNotNone(text)
+            header = text.split("## Input payload", 1)[0]
+            self.assertIn("- Model step: standard\n- Reasoning effort: high\n",
+                          header)
+            self.assertLess(header.index("- skill_dir:"),
+                            header.index("- Model step:"))
+            self.assertLess(header.index("- Reasoning effort:"),
+                            header.index(graph.TOOLS_ASK))
+
+    def test_constitution_node_overrides_effort_to_medium(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            spec_dir = Path(tmp) / "specs" / "demo"
+            spec_dir.mkdir(parents=True)
+            item = graph.repair_item("constitution")
+            text = graph.build_payload(item, spec_dir, Path(tmp), wave=1)
+            self.assertIsNotNone(text)
+            header = text.split("## Input payload", 1)[0]
+            self.assertIn("- Reasoning effort: medium\n", header)
+
+    def test_substitute_replaces_effort_beside_model(self):
+        out = graph.substitute(
+            "run --model {model} --effort {effort} --role {role} {prompt_file}",
+            Path("/tmp/p.md"), "tech", Path("/tmp/s"), Path("/tmp/k"),
+            "inherit", "medium")
+        self.assertEqual(
+            out, "run --model inherit --effort medium --role tech /tmp/p.md")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

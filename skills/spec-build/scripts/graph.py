@@ -441,6 +441,26 @@ AGENT_BRIEFS = {
     "execute": ("implementer", "developer.md", "build"),
 }
 
+# Per-node (model_step, reasoning_effort) overrides over the brief's own
+# frontmatter (spec-design D-098). `None` in either slot inherits the
+# brief's frontmatter (`specstate.brief_model_step` / `brief_effort`,
+# defaulting to `standard` / `high` when a brief omits the line). The
+# `execute` node's round-4 model step (`model_step(item)`) overrides the
+# step to `step-up` and effort to `high` regardless of the brief.
+MODEL_STEPS: dict[str, tuple[str | None, str | None]] = {
+    "intent": (None, "medium"),
+    "research": (None, None),
+    "constitution": (None, "medium"),
+    "tech": (None, None),
+    "design": (None, None),
+    "plan": (None, None),
+    "qa": (None, None),
+    "tasks": (None, None),
+    "approve": (None, None),
+    "execute": (None, None),
+    "tick-commit": (None, None),
+}
+
 # The digest-file stems each authoring node's spawns answer with. The
 # newest file of a stem that the orchestrator refuses holds its node:
 # the artifact on disk is not witness enough for the wave after it.
@@ -1586,13 +1606,33 @@ def payload_model(item: dict) -> str:
     return model + MODEL_STEP_SUFFIX if model_step(item) else model
 
 
+def payload_step_effort(item: dict) -> tuple[str, str]:
+    """(model_step, reasoning_effort) for a payload: round 4 of execute
+    always steps up (`step-up`, `high`); otherwise `MODEL_STEPS[node]`
+    overrides any non-None slot over the brief's frontmatter (defaulting
+    to `standard` / `high`)."""
+    if model_step(item):
+        return ("step-up", "high")
+    brief = item.get("brief") or (item.get("briefs") or [None])[0]
+    brief_path = SKILL_DIR / "agents" / brief if brief else None
+    step_ov, effort_ov = MODEL_STEPS.get(item["node"], (None, None))
+    step = step_ov or (
+        specstate.brief_model_step(brief_path) if brief_path else None
+    ) or specstate.DEFAULT_MODEL_STEP
+    effort = effort_ov or (
+        specstate.brief_effort(brief_path) if brief_path else None
+    ) or specstate.DEFAULT_EFFORT
+    return (step, effort)
+
+
 class WrittenPayload(NamedTuple):
     """A payload file the emit wrote: its path, the spawn's role and
-    node, and what `{model}` takes for it."""
+    node, what `{model}` takes for it, and its `{effort}`."""
     path: Path
     role: str
     node: str
     model: str
+    effort: str = specstate.DEFAULT_EFFORT
 
 
 def write_review_diff(spec_dir: Path, repo: Path, target: Path) -> Path | None:
@@ -1735,12 +1775,15 @@ def build_payload(item: dict, spec_dir: Path, repo: Path, wave: int,
     elif registered:
         brief_body = (NATIVE_MODEL_STEP_NOTE.format(
             round=MODEL_STEP_ROUND, type=registered) + brief_body)
+    step, effort = payload_step_effort(item)
     main_tree, repo = repo, (worktree or repo)
     header = [f"- spec_dir: {spec_dir}", f"- repo: {repo}"]
     if worktree is not None:
         header.append(ISOLATED_WORKTREE_LINE.format(
             path=worktree, repo=main_tree, spec_dir=spec_dir))
     header.append(f"- skill_dir: {SKILL_DIR}")
+    header.append(f"- Model step: {step}")
+    header.append(f"- Reasoning effort: {effort}")
     if step_up:
         header.append(MODEL_STEP_LINE)
     parts = [
@@ -1959,8 +2002,9 @@ def write_wave_payloads(state: dict, spec_dir: Path, repo: Path,
         target.mkdir(parents=True, exist_ok=True)
         path = target / item["filename"]
         path.write_text(text, encoding="utf-8")
+        _step, effort = payload_step_effort(item)
         written.append(WrittenPayload(path, item["role"], item["node"],
-                                      payload_model(item)))
+                                      payload_model(item), effort))
         rows.append(specstate.ledger_row(
             SKILL_NAME, "wave", run=run_id, wave=wave, node=item["node"],
             role=item["role"],
@@ -2007,14 +2051,16 @@ def write_wave_payloads(state: dict, spec_dir: Path, repo: Path,
 
 
 def substitute(template: str, prompt_file: Path, role: str,
-               spec_dir: Path, skill_dir: Path, model: str) -> str:
+               spec_dir: Path, skill_dir: Path, model: str,
+               effort: str = specstate.DEFAULT_EFFORT) -> str:
     """Placeholders substituted verbatim — no shell quoting, no residual
-    braces ({prompt_file}/{role}/{spec_dir}/{skill_dir}/{model})."""
+    braces ({prompt_file}/{role}/{spec_dir}/{skill_dir}/{model}/{effort})."""
     return (template.replace("{prompt_file}", str(prompt_file))
             .replace("{role}", role)
             .replace("{spec_dir}", str(spec_dir))
             .replace("{skill_dir}", str(skill_dir))
-            .replace("{model}", model))
+            .replace("{model}", model)
+            .replace("{effort}", effort))
 
 
 def digest_holds(spec_dir: Path) -> dict[str, dict]:
@@ -2330,7 +2376,8 @@ def _headless_execute_wave(spec_dir: Path, written: list[WrittenPayload],
         procs = []
         for payload in batch:
             invocation = substitute(runner, payload.path, payload.role,
-                                    spec_dir, SKILL_DIR, payload.model)
+                                    spec_dir, SKILL_DIR, payload.model,
+                                    payload.effort)
             print(f"   runner: {payload.role}: {invocation}")
             procs.append((subprocess.Popen(invocation, shell=True),
                           payload.role, invocation))
@@ -2583,7 +2630,8 @@ def _run_loop(spec_dir: Path, repo_override: str | None, runner: str,
                       f"skill_dir={SKILL_DIR}")
                 continue
             invocation = substitute(runner, payload.path, payload.role,
-                                    Path(spec_dir), SKILL_DIR, payload.model)
+                                    Path(spec_dir), SKILL_DIR, payload.model,
+                                    payload.effort)
             if dry_run:
                 print(f"   runner[dry-run]: {payload.role}: {invocation}")
                 continue
@@ -3350,11 +3398,11 @@ def _main(argv: list[str] | None = None) -> int:
                         "recompute, repeat")
     p.add_argument("--runner", metavar="TEMPLATE",
                    help="command template for --run with {prompt_file}, "
-                        "{role}, {spec_dir}, {skill_dir}, {model} "
-                        "substituted verbatim (default: print — echo "
-                        "invocations); {model} is the brief's model, and "
-                        "the same with +1 on the fix round that runs a "
-                        "model step — a template without {model} stops "
+                        "{role}, {spec_dir}, {skill_dir}, {model}, "
+                        "{effort} substituted verbatim (default: print — "
+                        "echo invocations); {model} is the brief's model, "
+                        "and the same with +1 on the fix round that runs "
+                        "a model step — a template without {model} stops "
                         "AWAITING ORCHESTRATOR before that round is "
                         "claimed")
     p.add_argument("--dry-run", action="store_true",

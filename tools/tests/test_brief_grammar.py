@@ -265,6 +265,23 @@ class FrontmatterReaderTests(unittest.TestCase):
                     k: v for k, v in agent_defs.parse(path)[2].items()
                     if k in brief_grammar.KEYS})
 
+    def test_specstate_reader_agrees_with_brief_grammar_on_every_shipped_brief(self):
+        specstate_path = (REPO_ROOT / "skills" / "spec-design" / "scripts"
+                          / "specstate.py")
+        spec = importlib.util.spec_from_file_location(
+            "kit_specstate_agreement", specstate_path)
+        specstate = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(specstate)
+        briefs = shipped_briefs()
+        self.assertGreaterEqual(len(briefs), 15)
+        for path in briefs:
+            with self.subTest(brief=str(path.relative_to(REPO_ROOT))):
+                fields = brief_grammar.read(path.read_text())
+                self.assertEqual(specstate.brief_model_step(path),
+                                 brief_grammar.step_of(fields))
+                self.assertEqual(specstate.brief_effort(path),
+                                 brief_grammar.effort_of(fields))
+
     def test_agrees_with_both_generators_parse_on_synthetic_briefs(self):
         cases = [
             brief("model: inherit"),

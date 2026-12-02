@@ -834,10 +834,20 @@ class Gate006WaveAndFixRoundTests(unittest.TestCase):
                     self.assertEqual(
                         "— fix round 4: runs one model step above the "
                         "developer brief's model" in emitted, stepped)
-                    if not stepped:
-                        continue
                     header = text.split("## Input payload", 1)[0]
                     self.assertIn("- skill_dir: ", header)
+                    self.assertIn("- Reasoning effort: high\n", header)
+                    if not stepped:
+                        self.assertIn("- Model step: ", header)
+                        self.assertNotIn("- Model step: step-up\n", header)
+                        continue
+                    self.assertIn(
+                        "- Model step: step-up\n- Reasoning effort: high\n",
+                        header)
+                    self.assertLess(header.index("- skill_dir: "),
+                                    header.index("- Model step: step-up"))
+                    self.assertLess(header.index("- Reasoning effort: high"),
+                                    header.index(model_line))
                     self.assertIn(model_line, header)
                     self.assertIn("- Rounds: four rounds spawn, the fifth "
                                   "failure stops — this is round 4", text)
