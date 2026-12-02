@@ -3073,7 +3073,14 @@ class RunLedgerTests(unittest.TestCase):
                 "wave": 1, "node": stem, "role": stem, "lens": lens,
                 "stem": stem, "payload": hashlib.sha256(payload.read_bytes())
                 .hexdigest()[:12],
-                "input": fingerprint, "model": "inherit", "harness": "zcode"})
+                "input": fingerprint, "model": "inherit",
+                "model_step": "standard", "reasoning_effort": "high",
+                "harness": "zcode"})
+            self.assertEqual(list(row), [
+                "ts", "skill", "event", "run", "wave", "node", "role", "lens",
+                "stem", "payload", "input", "model", "model_step",
+                "reasoning_effort", "harness",
+                *(["prev"] if "prev" in row else [])])
 
     def test_a_run_opens_and_closes_the_ledger_with_its_stop_reason(self):
         r = run_cli(self.spec_dir, "--run", "--run-id", "r-3",
@@ -3121,7 +3128,8 @@ class RunLedgerTests(unittest.TestCase):
             "skill": "spec-design", "event": "digest", "run": "r-1a2b",
             "wave": 1, "role": "tech", "lens": "tech", "stem": "tech",
             "payload": wave["payload"], "input": wave["input"],
-            "model": "inherit", "harness": "zcode",
+            "model": "inherit", "model_step": "standard",
+            "reasoning_effort": "high", "harness": "zcode",
             "digest": hashlib.sha256(TECH_DIGEST.encode()).hexdigest()[:12],
             "tools-reported": "Bash, Edit, Glob, Grep, Read, Write"})
         self.assertEqual(path.read_text(encoding="utf-8"), TECH_DIGEST + (
@@ -3187,7 +3195,9 @@ class RunLedgerTests(unittest.TestCase):
             "skill": "spec-design", "event": "capability_missing",
             "run": "r-1a2b", "wave": 1, "role": "tech", "lens": "tech",
             "stem": "tech", "payload": wave["payload"],
-            "input": wave["input"], "model": "inherit", "harness": "zcode",
+            "input": wave["input"], "model": "inherit",
+            "model_step": "standard", "reasoning_effort": "high",
+            "harness": "zcode",
             "digest": hashlib.sha256(body.encode()).hexdigest()[:12],
             "outcome": "Write or Edit",
             "tools-reported": "Glob, Grep, Read"})

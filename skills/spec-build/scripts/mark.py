@@ -375,6 +375,28 @@ def _task_row(event: str, task_id: str, entry, **fields) -> dict:
         role="implementer", stem=f"implementer-{task_id}", **fields)
 
 
+def _wave_step_effort(rows: list[dict], wave: int | None, stem: str,
+                      payload_sha: str | None) -> tuple[str, str]:
+    """(model_step, reasoning_effort) for a claimed payload: read from the
+    latest `wave` row that recorded that payload file, falling back to the
+    developer brief's frontmatter when no matching wave row carries them."""
+    match = next(
+        (row for row in reversed(rows)
+         if row.get("event") == "wave"
+         and row.get("stem") == stem
+         and payload_sha is not None
+         and row.get("payload") == payload_sha
+         and (wave is None or row.get("wave") == wave)),
+        None)
+    step = (match or {}).get("model_step") or (
+        specstate.brief_model_step(DEVELOPER_BRIEF)
+        or specstate.DEFAULT_MODEL_STEP)
+    effort = (match or {}).get("reasoning_effort") or (
+        specstate.brief_effort(DEVELOPER_BRIEF)
+        or specstate.DEFAULT_EFFORT)
+    return step, effort
+
+
 def _write_locked(holder: Path, lines: list[str], had_eol: bool) -> None:
     _durable_replace(holder, "\n".join(lines) + ("\n" if had_eol else ""))
 
@@ -484,18 +506,23 @@ def claim(spec_dir: Path, wave_dir: Path, run_id: str | None,
                 _edit_block(lines, tid, edit)
             _write_locked(holder, lines, had_eol)
             wave_no = WAVE_DIR_NAME.fullmatch(wave_dir.name)
-            _ledger(spec_dir, *(
-                specstate.ledger_row(
-                    "spec-build", "claim", run=run_id,
-                    wave=int(wave_no.group(1)) if wave_no else None,
+            wave_int = int(wave_no.group(1)) if wave_no else None
+            existing = specstate.ledger_rows(spec_dir)
+            claim_rows = []
+            for tid in ids:
+                stem = f"implementer-{tid}"
+                payload_sha = specstate.file_sha(wave_dir / f"{stem}.md")
+                step, effort = _wave_step_effort(
+                    existing, wave_int, stem, payload_sha)
+                claim_rows.append(specstate.ledger_row(
+                    "spec-build", "claim", run=run_id, wave=wave_int,
                     task=tid, role="implementer",
                     lens=graph.AGENT_BRIEFS["execute"][2],
-                    stem=f"implementer-{tid}",
-                    payload=specstate.file_sha(
-                        wave_dir / f"implementer-{tid}.md"),
+                    stem=stem, payload=payload_sha,
                     model=specstate.brief_model(DEVELOPER_BRIEF),
-                    harness=harness)
-                for tid in ids))
+                    model_step=step, reasoning_effort=effort,
+                    harness=harness))
+            _ledger(spec_dir, *claim_rows)
     except TaskLockBusy as exc:
         print(f"lock busy: {exc}", file=sys.stderr)
         return 5

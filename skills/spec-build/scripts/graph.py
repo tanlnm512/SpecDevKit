@@ -2002,7 +2002,7 @@ def write_wave_payloads(state: dict, spec_dir: Path, repo: Path,
         target.mkdir(parents=True, exist_ok=True)
         path = target / item["filename"]
         path.write_text(text, encoding="utf-8")
-        _step, effort = payload_step_effort(item)
+        step, effort = payload_step_effort(item)
         written.append(WrittenPayload(path, item["role"], item["node"],
                                       payload_model(item), effort))
         rows.append(specstate.ledger_row(
@@ -2011,7 +2011,8 @@ def write_wave_payloads(state: dict, spec_dir: Path, repo: Path,
             lens=item.get("lens") or ", ".join(item.get("lenses") or [])
             or None,
             stem=path.stem, payload=specstate.file_sha(path),
-            input=fingerprint, model=brief_model(item), harness=harness))
+            input=fingerprint, model=brief_model(item),
+            model_step=step, reasoning_effort=effort, harness=harness))
         agent = agent_type(item)
         print(f"   payload: {path} (role: {item['role']}, "
               f"node: {item['node']})"

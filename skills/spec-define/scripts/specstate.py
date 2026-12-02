@@ -648,8 +648,9 @@ def latest_digest(spec_dir: Path | str, task_id: str) -> dict | None:
 LEDGER_DIR = "runs"
 LEDGER_NAME = "ledger.jsonl"
 LEDGER_FIELDS = ("run", "wave", "task", "node", "role", "lens", "stem",
-                 "payload", "input", "model", "harness", "digest",
-                 "outcome", "tools-reported")
+                 "payload", "input", "model", "model_step",
+                 "reasoning_effort", "harness", "digest", "outcome",
+                 "tools-reported")
 UNKNOWN_HARNESS = "unknown"
 INHERIT_MODEL = "inherit"
 BRIEF_EFFORTS = ("low", "medium", "high")
@@ -1223,6 +1224,7 @@ def _sweep_digest(path: Path, wave: int, rows: list[dict],
     facts = {name: request.get(name) or fallback for name, fallback in (
         ("run", None), ("role", payload_role), ("lens", None),
         ("payload", None), ("input", None), ("model", None),
+        ("model_step", None), ("reasoning_effort", None),
         ("harness", UNKNOWN_HARNESS))}
     facts.update(wave=wave, task=named.group(1) if named else None,
                  stem=path.stem, digest=digest_sha(text))
