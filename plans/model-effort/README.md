@@ -3,8 +3,9 @@
 This directory archives the working papers of the per-task model-step and
 reasoning-effort analysis for SpecDevKit (November–December 2026): the
 evidence wave (`wave1/`), the synthesis wave with its census, calibration
-and merge tooling (`wave2/`), the review wave (`wave3/`), and the pre-run
-fix round (`fix/`). The analysis's final, canonical report lives one level
+and merge tooling (`wave2/`), the review wave (`wave3/`), the pre-run
+fix round (`fix/`), and the Droid tier-block probe and save verification
+records (`droid/`). The analysis's final, canonical report lives one level
 up at `plans/model-effort-matrix.md`; everything here fed that report.
 Nothing in this archive is executed by the kit or its test suites — the
 scripts are analysis-time and validation-time tooling kept as records.
@@ -106,8 +107,8 @@ scripts, and the assembled report drafts.
 ### `fix/` — pre-run fix round (fourteen files)
 
 - `design-decisions.md` — the binding design decisions for landing the
-  matrix and closing the open items (working papers are § 11; rulings R1
-  –R7 are § 15).
+  matrix and closing the open items (behaviour rulings are § 8; Droid is
+  § 10; working papers are § 11; milestones are § 12).
 - `waveA/` — five Wave A scoping reports: `a1-tooling.md` (generator and
   pin changes), `a2-carriers.md` (payload and ledger carriers),
   `a3-conventions.md` (kit conventions and eval staleness),
@@ -121,11 +122,20 @@ scripts, and the assembled report drafts.
   `emit-payloads.py`, `ledger-and-ship.py`, `review-asks.py`. The drivers
   are records of how the surfaces were validated, not kit tooling.
 
-### `droid/` — reserved
+### `droid/` — Droid tier-block probe and save verification (two records)
 
-Reserved for the Droid tier-block probe record
-(`droid/probe-results.md`). The directory is intentionally absent until
-that record is committed.
+- `probe-results.md` — non-persistent Droid tier-block probe results
+  (M4 F4.1): subagent session-record discovery under
+  `~/.factory/sessions/`, core three-call `complexity` probe (`medium` /
+  `heavy` / omitted), and follow-up checks (`explorer` with a full kit
+  brief, project `settings.local.json`, resumed-subagent re-resolution) —
+  **PASS**.
+- `save-verify.md` — persistent `~/.factory/settings.json` backup
+  (`settings.json.bak-2026-12-02`) and `subagentModelSettings` save
+  (`custom:glm-5.4` at `low` / `high` / `max`), read-back validation, and
+  two live kit spawns (`medium`: `spec-discover` panelist; `heavy`:
+  `spec-review` correctness lens) verified directly on Droid's session
+  records (M4 F4.2) — **PASS**.
 
 ## What was excluded, and why
 

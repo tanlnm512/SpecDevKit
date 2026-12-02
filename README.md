@@ -5,9 +5,11 @@ skills that carry a software idea through the whole lifecycle on any
 supported coding agent — from "should we build this?" to a
 pressure-tested spec, a built and proven implementation, a merged PR,
 and a tagged release. You drive with seven slash commands; behind each
-one the agent spawns archetype agents (analyst · architect · tester ·
-developer · auditor, plus integrator and release-manager for the
-outward phases) that produce a grounded, execution-ready doc set per
+one the agent spawns role agents (the five spec archetypes — analyst ·
+architect · tester · developer · auditor — plus panelist and researcher
+for discovery, the seven code-review roles, and integrator and
+release-manager for the outward phases: 16 roles in total) that produce
+a grounded, execution-ready doc set per
 feature under `specs/<name>/` — ONE file by default (`Tier: tiny`,
 D-037) or the full five-file docset (`spec.md`, `plan.md`, `task.md`
 (the status holder), `tech-spec.md` — its § Code state the code-state
@@ -32,7 +34,7 @@ or step ledger is consulted.
 
 | Phase | Command | What it does |
 |---|---|---|
-| discover | `/spec-discover` *(optional)* | five-stage idea pressure-test — one clarifying question, a three-lens panel (Visionary / Cynic / Minimalist), a trade-off matrix, socratic refinement → an idea brief at `brainstorms/<name>.md` |
+| discover | `/spec-discover` *(optional)* | five-stage idea pressure-test — one clarifying question, an evidence pack (researcher) and three-lens panel (Visionary / Cynic / Minimalist), a trade-off matrix, socratic refinement → an idea brief at `brainstorms/<name>.md` |
 | define | `/spec-define <name>` | requirements intake — probes the repo, grills the user until the question frontier is empty, lands a validated `intent.md` (a bug takes the bugfix deltas) |
 | design | `/spec-design <spec>` | gated authoring — drafts spec.md from the intent, then tech ∥ qa → plan → tasks → verify, stopping at the human approve gate |
 | build | `/spec-build <spec>` | implementation — developer waves over the open tasks, then the ONE delivery pass: proofs + regression, review instruments, ticks with proof notes, the two commits |
@@ -78,11 +80,11 @@ The authoring playbook and the workflow graph's node table live in
 ## How the workflow works
 
 Scheduling is a frontier computation over a graph of fourteen nodes
-(five role-spawn nodes — research, tech, plan, qa, tasks — plus
-orchestrator/mechanical nodes: spec, clarify, research-gate, intent,
-execute, verify, approve, tick-commit, archive; at `Tier: tiny` the
-four authoring nodes are SKIPPED and the spec's own § Tasks drive
-execute — D-037):
+(six role-spawn nodes — intent, research, tech, plan, qa, tasks — plus
+eight orchestrator/mechanical/human nodes: spec, clarify,
+research-gate, execute, verify, approve, tick-commit, archive; at
+`Tier: tiny` the four authoring nodes and the research pair are SKIPPED
+and the spec's own § Tasks drive execute — D-037):
 
 1. **Compute the frontier** — `python3 scripts/graph.py specs/<name>`
    prints every node's state (`done` / `READY` / `blocked(reason)` /
@@ -144,7 +146,7 @@ families; a `**Type**` header names the work type at either tier.
 | Harness | Skills | Agent defs | Entry |
 |---------|--------|-----------|-------|
 | Claude Code | plugin / sync | `~/.claude/agents/` as-is (frontmatter-enforced) | the seven `/spec-*` commands (one per skill); `/spec-build` takes the implement/test/audit/ship verbs; stages inline or via `graph.py --run` |
-| omp | native root / marketplace | `~/.omp/agent/agents/` regenerated (omp dialect) | `/skill:spec-define`, `/skill:spec-design`, `/skill:spec-build`, `/skill:spec-ship`, `/skill:spec-release` |
+| omp | native root / marketplace | `~/.omp/agent/agents/` regenerated (omp dialect) | `/skill:spec-discover`, `/skill:spec-define`, `/skill:spec-design`, `/skill:spec-build`, `/skill:spec-review`, `/skill:spec-ship`, `/skill:spec-release` |
 | zcode | `~/.agents/skills/` (compatibility root; D-047) / plugin | none — fallback spawn carries briefs in the payload | the seven `/spec-*` commands via `~/.agents/commands/`; stages inline or via `graph.py --run` |
 | opencode | `~/.agents/skills/` (compatibility root it scans) | `~/.config/opencode/agents/` regenerated (permission map) | `skill` tool / `@spec-analyst`-style archetype names |
 | Factory Droid | `~/.agents/skills/` (personal-compatibility root) | `~/.factory/droids/` regenerated (Task subagent_types) | the seven `/spec-*` commands via `~/.factory/commands` (gated) |
@@ -168,12 +170,12 @@ platform list, `tools/sync.sh` proves the harness list.
 
 - **Runtime**: Python ≥ 3.10, stdlib only — nothing to install — plus
   **bash**: every shell entry point (`tools/*.sh`, the skills'
-  `scripts/*.sh`, both `tests/run.sh` suites) is a bash script. git is
+  `scripts/*.sh`, all eight `tests/run.sh` suites) is a bash script. git is
   optional: scope, staleness, and commit behavior degrade to explicit
   `SKIPPED (not a git repo)` notices, never a silent all-clear.
-- **Platforms**: macOS — the platform CI exercises (both Python
-  suites, compilation, shell syntax, generated-artifact drift,
-  representative docset checks). Linux and Windows are planned for a
+- **Platforms**: macOS — the platform CI exercises (all seven skill
+  suites plus the tooling suite, compilation, shell syntax,
+  generated-artifact drift, representative docset checks). Linux and Windows are planned for a
   future release; until CI covers them they are unsupported.
 - **Harnesses**: exactly the seven [Harness support](#harness-support)
   surfaces — what `tools/sync.sh` populates and SHA-verifies; an absent
@@ -255,8 +257,9 @@ plugin/marketplace command.
 
 **Antigravity (agy)** installs the repo itself as a plugin — the root
 `plugin.json` marks it, `skills/` carries the skills, and the committed
-root `agents/` provides the role personas (the archetypes plus the integrator,
-release-manager, panel and code-review roles):
+root `agents/` provides the 16 generated role personas (the five spec
+archetypes plus panelist, researcher, the seven code-review roles,
+integrator, and release-manager):
 
 ```shell
 agy plugin install /path/to/SpecDevKit   # or the git URL
@@ -308,11 +311,11 @@ that copies out:
   would load it as a plugin and list every agent and command a second
   time beside the flat `~/.claude/agents/` and `~/.claude/commands/`
   copies (D-049); `agents/` and `protocol/` stay, since spawn payloads
-  read them by path. Every copy omits `tests/` (dev-only). Run
-  `skills/spec-design/scripts/skill-dir.sh`
-  from a workspace to print the active skill dir — the
-  orchestrator resolves it once per session and carries it in every
-  spawn payload.
+  read them by path. Every copy omits `tests/` (dev-only). For skills
+  that ship `scripts/skill-dir.sh` (`spec-discover`, `spec-review`,
+  `spec-ship`, `spec-release`), run it from a workspace to print the
+  active skill dir — the orchestrator resolves `skill_dir` once per
+  session and carries it in every spawn payload.
 - **Agent defs** — a skill's `agents/*.md` (every file a role; shared
   prose lives in `protocol/`) → `~/.claude/agents/` as-is, and →
   `~/.omp/agent/agents/` regenerated with omp frontmatter by
@@ -372,8 +375,8 @@ that copies out:
   by any session on any harness through its `--runner` seam; `--dry-run`
   plans a run without executing, `--launch-check` says when automation
   pays.
-- **Antigravity personas** — the repo-root `agents/` dir is a
-  committed, regenerate-only byte-verbatim copy of the skills' briefs
+- **Antigravity personas** — the repo-root `agents/` dir holds the 16
+  committed, regenerate-only generated views of the skills' briefs
   (`agy plugin install` copies the repo wholesale); sync.sh
   regenerates and verifies them every run.
 - **Commands** — a skill's `commands/<name>.md` router (only if it
@@ -404,10 +407,10 @@ Two invocation surfaces:
 ```
 
 `/spec-discover` is the optional stage BEFORE the rest:
-five rigid stages — one clarifying question, a parallel three-lens
-panel (Visionary / Cynic / Minimalist), a trade-off matrix, socratic
-refinement — ending in an idea brief at
-`brainstorms/<name>.md`. It writes nothing under `specs/`; the doc is
+five rigid stages — one clarifying question, an evidence pack
+(`spec-researcher`) and parallel three-lens panel (Visionary / Cynic /
+Minimalist), a trade-off matrix, socratic refinement — ending in an
+idea brief at `brainstorms/<name>.md`. It writes nothing under `specs/`; the doc is
 pointed at as intent input for `/spec-define <name>`, not parsed.
 
 | Command | Lands on |
@@ -426,8 +429,9 @@ delivery pass, never three gates. "Prod" means production-READY
 (ADR-014): `/spec-build` ends at a verified single commit; push/PR and
 tag/publish are `/spec-ship` and `/spec-release`, each only on the
 user's yes to a shown preview; deploy stays a human/CI gate. On omp the
-entries are `/skill:spec-define`, `/skill:spec-design`,
-`/skill:spec-build`, `/skill:spec-ship`, `/skill:spec-release`.
+entries are `/skill:spec-discover`, `/skill:spec-define`,
+`/skill:spec-design`, `/skill:spec-build`, `/skill:spec-review`,
+`/skill:spec-ship`, `/skill:spec-release`.
 
 ### Router verbs
 
@@ -497,11 +501,11 @@ root:
 | `freeze.py <spec-dir>` | approval freeze: `--approve` writes and signs the approved-doc hash manifest after explicit sign-off, on the owner's own terminal — it asks for `approve <name> <fingerprint>` to be typed, and signs with an SSH key listed in the approver list `~/.config/spec-dev-kit/approvers` (in CI, in the list on the remote default branch; a workspace `specs/.approvers` is never an authority) (existing manifests refuse overwrite; `--approve --force` represents a fresh approval; `approval.md.sig` carries the signature and `**Approved-by**` the signing principal); `--verify` is read-only and refuses an unsigned record that the remote default branch does not carry |
 | `index.py <spec-dir>` | render the spec's `specs/INDEX.md` line (status · type · tier · depends on) — the INDEX's only writer; `--all <specs-root>` renders every spec |
 | `audit.py <sub> <spec-dir>` | review instruments: `scope` (defaults to the approval-freeze SHA), `clean`, `proofs --run`, `mutate` (mutation testing over the changed files), `coverage` (line-coverage floor over the tasks' intended files), `dod`, `converge`; `archived` (no spec-dir) — every archived plan fully closed |
-| `graph.py <spec-dir>` | the workflow engine: frontier report (naming a broken run-ledger row chain — every `mark.py` verb refuses to write while it stands — spec-design D-093, spec-build D-074), `--state-json`, `--mermaid`, `--explain <node>`, `--emit-spawns` (`--wave-dir <dir>` relocates payloads; `--native-agents` names the registered agent type and omits the brief it already carries — a round-4 fix payload keeps the brief and names its model step), `--run [--runner] [--dry-run] [--max-waves N]` (the `--runner` template takes `{prompt_file}`, `{role}`, `{spec_dir}`, `{skill_dir}` and `{model}`, substituted verbatim; `{model}` is the brief's model, written `<model>+1` on the fix round that runs a model step, for the runner to resolve — a template without `{model}` stops `AWAITING ORCHESTRATOR` before that round is claimed — spec-design D-087; a headless run lands an open fix round with a close line citing its digest — spec-build D-068; a digest no ledger row vouches for is `unverified` and holds its node, `land` refusing it — spec-design D-092, spec-build D-072), `--span intent\|shape\|execute\|full`, `--isolate worktree` (each implementer payload gets its own detached worktree under `<repo>/.spec-kit/worktrees/`, a snapshot of the main tree; `mark.py land` merges the delta back and refuses while the main tree holds an uncommitted change made since the cut that is neither committed since nor merged by one of this spec's landings, `mark.py release` discards it — spec-build D-058, D-070), `--run --budget-spawns N` / `--budget-minutes N` with `--run` (the run budgets: 30 spawns and 120 minutes by default, counted from the run ledger — spawns per run and per spec, minutes per run — a spent one parks `AWAITING HUMAN: run budget`, and a wave that would spend past a spawn budget parks before it is written; `mark.py claim` takes the same two flags, refuses on the same line, and refuses whole a wave that would spend past one — spec-build D-059, D-069, spec-design D-089) |
+| `graph.py <spec-dir>` | the workflow engine: frontier report (naming a broken run-ledger row chain — every `mark.py` verb refuses to write while it stands — spec-design D-093, spec-build D-074), `--state-json`, `--mermaid`, `--explain <node>`, `--emit-spawns` (`--wave-dir <dir>` relocates payloads; `--native-agents` names the registered agent type and omits the brief it already carries — a round-4 fix payload keeps the brief and names its model step; every payload carries `- Model step: <economy\|standard\|step-up>` and `- Reasoning effort: <low\|medium\|high>`, recorded as `model_step` / `reasoning_effort` in the run ledger — spec-design D-098, D-099), `--run [--runner] [--dry-run] [--max-waves N] [--wave-width N]` (`--wave-width N` bounds payloads per spawn message, default `5` = `specstate.WAVE_WIDTH`, `0` lifts — spec-design D-102, spec-build D-077; the `--runner` template takes `{prompt_file}`, `{role}`, `{spec_dir}`, `{skill_dir}`, `{model}`, and `{effort}`, substituted verbatim; `{model}` is the brief's model, written `<model>+1` on the fix round that runs a model step, for the runner to resolve — a template without `{model}` stops `AWAITING ORCHESTRATOR` before that round is claimed — spec-design D-087; a headless run lands an open fix round with a close line citing its digest — spec-build D-068; a digest no ledger row vouches for is `unverified` and holds its node, `land` refusing it — spec-design D-092, spec-build D-072), `--span intent\|shape\|execute\|full`, `--isolate worktree` (each implementer payload gets its own detached worktree under `<repo>/.spec-kit/worktrees/`, a snapshot of the main tree; `mark.py land` merges the delta back and refuses while the main tree holds an uncommitted change made since the cut that is neither committed since nor merged by one of this spec's landings, `mark.py release` discards it — spec-build D-058, D-070), `--run --budget-spawns N` / `--budget-minutes N` with `--run` (the run budgets: 30 spawns and 120 minutes by default, counted from the run ledger — spawns per run and per spec, minutes per run — a spent one parks `AWAITING HUMAN: run budget`, and a wave that would spend past a spawn budget parks before it is written; `mark.py claim` takes the same two flags, refuses on the same line, and refuses whole a wave that would spend past one — spec-build D-059, D-069, spec-design D-089) |
 | `tick.py` | the atomic task tick with its proof note (spec-build) |
 | `migrate.py grow <spec-dir>` | promote a tiny-tier docset to the full five-file contract, ids preserved (spec-build) |
 | `archive.sh <name> [root]` | move a `Status: done` spec to `specs/archive/<date>-<name>/`, repoint INDEX |
-| `skill-dir.sh` | print the active skill directory (spawn-payload `skill_dir`) |
+| `skill-dir.sh` | print the active skill directory (spawn-payload `skill_dir`; ships in `spec-discover`, `spec-review`, `spec-ship`, `spec-release`) |
 
 **Non-git honesty**: in a non-git repo, git-derived behavior degrades
 loudly — explicit `SKIPPED (not a git repo)` notices from audit.py's
@@ -523,10 +527,24 @@ walking `skills/*/`, never by a hardcoded name:
    inherit`, `effort: low | medium | high`, `tools`, optionally
    `disallowedTools`) with the full brief as the body —
    `tools/brief_grammar.py` holds the exact, case-sensitive allow-list
-   for `model`, `model-step`, and `effort` (spec-design D-097);
-   `tools/omp-defs.py` and `tools/agent-defs.py` refuse off-grammar
-   tokens before any write and derive the omp/opencode/droid/kilo defs
-   and the agy persona copy from the same frontmatter.
+   for `model`, `model-step`, and `effort` (spec-design D-097); pairing
+   `model-step: step-up` with `model: sonnet` or using any off-grammar
+   token (such as `inherit+1` or `xhigh`) is refused before any write
+   by `tools/omp-defs.py` and `tools/agent-defs.py`, which derive the
+   omp/opencode/droid/kilo defs and the agy generated views from the
+   same frontmatter. For example, a step-up role carries:
+
+   ```yaml
+   model: inherit
+   model-step: step-up
+   effort: high
+   ```
+
+   An economy role carries `model: sonnet` and `effort: medium` (never
+   `model-step: step-up`). Every spawned payload carries the matching
+   harness-neutral header pair `- Model step: <economy|standard|step-up>`
+   and `- Reasoning effort: <low|medium|high>` (per-harness handling is
+   documented in each skill's `references/model-steps.md`).
    A shared, non-role file (protocol text every role's brief points at,
    e.g. this suite's `protocol/shared-protocol.md`) lives in
    `skills/<name>/protocol/`, never `agents/` — every file in `agents/`
@@ -559,41 +577,46 @@ walking `skills/*/`, never by a hardcoded name:
 ```
 .claude-plugin/marketplace.json  # plugin-marketplace catalog, one entry per skill (tools/plugin-manifest.py)
 plugin.json                     # Antigravity plugin marker — `agy plugin install <repo>` consumes the repo root
-agents/                         # agy personas: byte-verbatim brief copies (committed, regenerate-only)
+agents/                         # agy personas: 16 generated views (committed, regenerate-only)
 LICENSE
 skills/
 ├── spec-define/            # phase 1 — pre-spec intake: analyst + grill → validated intent.md
 ├── spec-design/             # phase 2 — gated authoring: intent → approved docset; the shared-core MASTER
-│   │                       #   (graph.py · check.py · contract.py · specstate.py · telemetry.py · freeze.py),
-│   │                       #   the workflow node table (scripts/contract.py), and the workflow diagram live here
+│   │                       #   (graph.py · check.py · contract.py · digests.py · freeze.py · index.py ·
+│   │                       #   specstate.py · telemetry.py), the workflow node table (scripts/contract.py),
+│   │                       #   and the workflow diagram live here
 │   ├── SKILL.md            # the authoring playbook (workflow graph node table, spawn mechanics, rules)
 │   ├── .claude-plugin/plugin.json  # this skill's plugin manifest (tools/plugin-manifest.py)
 │   ├── commands/           # the /spec-design router
 │   ├── agents/*.md         # archetype briefs = harness defs (frontmatter + body), roles only
 │   ├── protocol/           # lenses.md lens table + shared-protocol.md (shared prose the briefs point at)
-│   ├── templates/          # 7 scaffolded doc templates + assurance/release records
-│   ├── scripts/            # the shared core (master copy) + scaffold.sh · skill-dir.sh
+│   ├── references/         # constitution.md · model-steps.md (byte-identical across all 7 skills) · sizing.md
+│   ├── templates/          # 7 scaffolded doc templates (constitution · plan · spec · spec-tiny · task · tech-spec · test)
+│   ├── scripts/            # the shared core (master copy) + scaffold.sh
 │   ├── decisions/          # this skill's ADRs — including the moved monolith history and the retirement map (D-002)
 │   ├── diagrams/           # workflow graph (.mmd + 1 HTML render)
 │   ├── examples/mini-spec/ # green fixture used by the test suite
 │   └── tests/ · evals/ · VERSION · CHANGELOG.md
 ├── spec-build/           # phase 3 — post-approve: developer waves, delivery pass, tick/commit gates;
+│   │                       #   light-form review lens twins + protocol/panel-protocol.md;
 │   │                       #   the implement/test/audit/ship verbs + execute-only machinery
-│   │                       #   (tick.py · audit.py · archive.sh · migrate.py)
-├── spec-review/       # portable three-stage gated code review (same skeleton, own test suite)
+│   │                       #   (mark.py · tick.py · audit.py · retro.py · gate.sh · archive.sh · migrate.py)
+├── spec-review/       # portable three-stage gated code review (7 role briefs, shared oracle, own test suite)
 ├── spec-ship/         # integration: push, PR from the spec's records, CI, review comments (own test suite)
 ├── spec-release/      # release: collect, version, changelog + notes, cut, post-release checklist (own test suite)
-└── spec-discover/     # five-stage pre-spec brainstorm panel (own test suite)
+└── spec-discover/     # five-stage pre-spec brainstorm panel (panelist + researcher briefs, own test suite)
 tools/
 ├── sync.sh                 # shared installer: every skills/<name>/ → every harness root, SHA-verified
+├── brief_grammar.py        # shared: exact allow-list for brief frontmatter (model, model-step, effort)
 ├── parity.py               # shared: regenerates the shared core from the spec-design master into every replica
 ├── omp-defs.py             # shared: Claude-style agents/*.md frontmatter → omp task-agent frontmatter
 ├── agent-defs.py           # shared: Claude-style agents/*.md frontmatter → opencode / droid / kilo / agy defs
 ├── hooks.py                # shared: generates the approval guard (spec-kit-guard.py + REGISTER.md) per Claude-shaped harness; --check verifies an installed root
 ├── plugin-manifest.py      # shared: generates .claude-plugin/marketplace.json + per-skill plugin.json
-├── kit-rules.py            # shared: injects rules/engineering-rules.md into the § Engineering rules carriers
+├── kit-rules.py            # shared: injects rules/engineering-rules.md and rules/agent-limits.md into carrier briefs
 ├── drift-check.py          # shared: release-validate generated surfaces against their canonical sources; SKILL.md descriptions against their length budget
 ├── evals.py                # shared: list/run/validate the skills' standing eval cases, record results, report coverage
+├── grade.py                # shared: scores kit briefs, rules, and surfaces against the quality rubric
 ├── ownership.py            # shared: ownership-plan primitives — classify destinations against the provenance ledger before sync writes
 └── tests/                  # suite for the shared tooling itself (bash tests/run.sh)
 ```
