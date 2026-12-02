@@ -8,8 +8,10 @@ judgment half.
 
 import re
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 TOOLS = Path(__file__).resolve().parent.parent
 ROOT = TOOLS.parent
@@ -55,9 +57,13 @@ class HelperTests(unittest.TestCase):
         hit = "---\nmodel: opus\n---\nbody"
         tier = "---\nmodel: sonnet\n---\nbody"
         miss = "---\nmodel: inherit\n---\nbody"
+        # a step written as a `model:` value is no provider name: the
+        # regex's blind spot, which the allow-list closes (GrammarPenaltyTests)
+        step = "---\nmodel: inherit+1\n---\nbody"
         self.assertEqual(grade.HARDCODED_MODEL.findall(hit), ["opus"])
         self.assertEqual(grade.HARDCODED_MODEL.findall(tier), [])
         self.assertEqual(grade.HARDCODED_MODEL.findall(miss), [])
+        self.assertEqual(grade.HARDCODED_MODEL.findall(step), [])
 
     def test_agent_sections_accept_both_brief_grammars(self):
         spec_style = "---\nname: x\ndescription: y\n---\n# X\n\n**Mission**: m\n\n## Method\n\n## Done when\n\ndigest: task T001\n\n## Guardrails\n"
@@ -76,6 +82,118 @@ class HelperTests(unittest.TestCase):
         self.assertEqual(grade.bucket(300, [(300, 5), (600, 4)], 2), 5)
         self.assertEqual(grade.bucket(301, [(300, 5), (600, 4)], 2), 4)
         self.assertEqual(grade.bucket(9999, [(300, 5), (600, 4)], 2), 2)
+
+
+def a3_brief(*lines) -> str:
+    """A brief's text carrying exactly the given frontmatter lines."""
+    fm = "\n".join(("name: spec-x", "description: y", *lines))
+    return f"---\n{fm}\n---\n# X\n\n**Mission**: m\n"
+
+
+def a3(*lines) -> dict:
+    """grade_agent's A3 for a3_brief(*lines)."""
+    with tempfile.TemporaryDirectory() as td:
+        path = Path(td) / "brief.md"
+        path.write_text(a3_brief(*lines))
+        return grade.grade_agent("spec-x", path)["checks"]["A3"]
+
+
+CLEAN = {"earned": 10, "max": 10,
+         "detail": "no hardcoded model names, grammar within the allow-list"}
+
+
+class GrammarPenaltyTests(unittest.TestCase):
+    """A3's positive half: a token outside the brief grammar
+    (tools/brief_grammar.py holds the lists) costs 3 and is reported —
+    for the byte-copy targets that have no generator to refuse.
+    HARDCODED_MODEL stays the named rule for provider ids."""
+
+    def test_the_allow_list_catches_what_the_regex_misses(self):
+        for line in ("model: inherit+1", "model: step-up", "model: Step-Up"):
+            with self.subTest(line=line):
+                self.assertEqual(
+                    grade.HARDCODED_MODEL.findall(a3_brief(line)), [])
+                self.assertEqual(a3(line),
+                                 {"earned": 7, "max": 10,
+                                  "detail": f"brief grammar: `{line}`"})
+
+    def test_the_sanctioned_lines_cost_nothing(self):
+        for lines in (("model: inherit",), ("model: sonnet",),
+                      ("model: inherit", "model-step: step-up",
+                       "effort: high"),
+                      ("model-step: step-up",), ("effort: low",),
+                      ("effort: medium",), ("effort: high",), ()):
+            with self.subTest(lines=lines):
+                self.assertEqual(a3(*lines), CLEAN)
+
+    def test_the_sonnet_pair_costs_three(self):
+        self.assertEqual(
+            a3("model: sonnet", "model-step: step-up"),
+            {"earned": 7, "max": 10,
+             "detail": "brief grammar: `model-step: step-up`"})
+
+    def test_an_off_list_effort_costs_three(self):
+        for line in ("effort: xhigh", "effort: max", "effort: Low"):
+            with self.subTest(line=line):
+                self.assertEqual(
+                    a3("model: inherit", line),
+                    {"earned": 7, "max": 10,
+                     "detail": f"brief grammar: `{line}`"})
+
+    def test_a_provider_name_is_one_defect_counted_once(self):
+        # the regex's find and the allow-list's refusal are the same
+        # token: 3 points, never 6
+        for line, token in (("model: opus", "opus"),
+                            ("model: Opus", "Opus"),
+                            ("model: haiku", "haiku"),
+                            ("model: glm-4.6", "glm-4.6")):
+            with self.subTest(line=line):
+                self.assertEqual(
+                    a3(line),
+                    {"earned": 7, "max": 10,
+                     "detail": f"hardcoded model: {token}"})
+
+    def test_a_provider_name_beside_an_off_grammar_line_costs_six(self):
+        self.assertEqual(
+            a3("model: opus", "effort: xhigh"),
+            {"earned": 4, "max": 10,
+             "detail": "hardcoded model: opus; brief grammar: "
+                       "`effort: xhigh`"})
+
+    def test_each_off_grammar_token_costs_three_in_key_order(self):
+        self.assertEqual(
+            a3("effort: xhigh", "model-step: up", "model: inherit+1"),
+            {"earned": 1, "max": 10,
+             "detail": "brief grammar: `model: inherit+1`, `model-step: up`, "
+                       "`effort: xhigh`"})
+
+    def test_a_body_line_is_not_frontmatter(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "brief.md"
+            path.write_text(a3_brief("model: inherit") + "model: opus\n")
+            self.assertEqual(
+                grade.grade_agent("spec-x", path)["checks"]["A3"]["earned"], 7)
+
+    def test_the_penalty_never_fails_the_run(self):
+        # a penalty is the report, not a gate: an off-grammar brief in
+        # the tree still grades to rc 0, with the token named in A3
+        with tempfile.TemporaryDirectory() as td:
+            skills = Path(td) / "skills"
+            skill = skills / "spec-x"
+            (skill / "agents").mkdir(parents=True)
+            (skill / "SKILL.md").write_text(
+                "---\nname: spec-x\ndescription: >-\n  d\n---\nbody\n")
+            bad = a3_brief("model: inherit+1")
+            (skill / "agents" / "bad.md").write_text(bad)
+            import contextlib
+            import io
+            buf = io.StringIO()
+            with mock.patch.object(grade, "SKILLS_DIR", skills):
+                with contextlib.redirect_stdout(buf):
+                    rc = grade.main(["--skip-suites", "--skip-sync"])
+        self.assertEqual(rc, 0)
+        self.assertIn("| A3 Cost tiering & portability | 7/10 | "
+                      "brief grammar: `model: inherit+1` |", buf.getvalue())
 
 
 class RepoSmokeTests(unittest.TestCase):
@@ -118,6 +236,12 @@ class RepoSmokeTests(unittest.TestCase):
         for s in scores:
             self.assertGreaterEqual(float(s), 0.0)
             self.assertLessEqual(float(s), 10.0)
+
+    def test_every_shipped_brief_is_within_the_grammar(self):
+        # A3 over the real tree: no provider name and no token outside
+        # the allow-list — the only check the byte-copy targets get
+        self.assertNotIn("hardcoded model:", self.report)
+        self.assertNotIn("brief grammar:", self.report)
 
 
 if __name__ == "__main__":

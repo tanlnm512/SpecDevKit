@@ -21,6 +21,9 @@ import sys
 from datetime import date
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import brief_grammar  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
 SKILLS_DIR = ROOT / "skills"
 
@@ -68,8 +71,11 @@ JUDGMENT_ITEMS = {
 }
 
 # `sonnet` is the sanctioned family-level tier alias the install
-# pipeline translates (omp-defs.py -> @smol, D-012); only provider-
-# specific names are portability defects.
+# pipeline translates (omp-defs.py -> @smol, D-012), and `model-step:
+# step-up` the sanctioned step-up marker (omp-defs.py -> @slow, D-097);
+# only provider-specific names are portability defects. This pattern is
+# the named rule for those; brief_grammar.py's allow-list is the
+# positive half, applied beside it in grade_agent.
 HARDCODED_MODEL = re.compile(
     r"^model:\s*(opus|haiku|gpt-[\w.-]*|glm-[\w.-]*|"
     r"gemini-[\w.-]*|claude-[\w.-]*)\s*$",
@@ -369,7 +375,20 @@ def grade_agent(skill, path):
     write_scoped = bool(re.search(r"\bWrite\b|\bEdit\b", blocked)) or tools_line is not None
 
     model_hits = HARDCODED_MODEL.findall(text)
+    # The positive half, for the byte-copy targets that have no
+    # generator to refuse (Claude, agy): every token outside the brief
+    # grammar. A provider name the regex already caught is one defect,
+    # counted once.
+    off_grammar = [
+        p for p in brief_grammar.problems(brief_grammar.read(text))
+        if not (p.key == "model" and p.token in model_hits)]
     lines = len(text.splitlines())
+    a3 = []
+    if model_hits:
+        a3.append(f"hardcoded model: {', '.join(model_hits)}")
+    if off_grammar:
+        a3.append("brief grammar: " + ", ".join(
+            f"`{p.key}: {p.token}`" for p in off_grammar))
     checks = {
         "A1": {"earned": earned, "max": 25,
                "detail": ("all sections present" if not missing
@@ -380,9 +399,12 @@ def grade_agent(skill, path):
                "detail": f"no-spawn {'Y' if no_spawn else 'N'}, no-commit "
                          f"{'Y' if no_commit else 'N'}, write-scope "
                          f"{'Y' if write_scoped else 'N'} (brief+protocol)"},
-        "A3": {"earned": max(0, 10 - 3 * len(model_hits)), "max": 10,
-               "detail": ("no hardcoded model names" if not model_hits
-                          else f"hardcoded model: {', '.join(model_hits)}")},
+        "A3": {"earned": max(0, 10 - 3 * (len(model_hits)
+                                           + len(off_grammar))),
+               "max": 10,
+               "detail": "; ".join(a3) or (
+                   "no hardcoded model names, grammar within the "
+                   "allow-list")},
     }
     return {"unit": f"agent:{path.stem}", "skill": skill, "lines": lines,
             "checks": checks}

@@ -18,6 +18,7 @@ import hashlib
 import io
 import multiprocessing
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -57,6 +58,7 @@ SYNC_CORPUS = (
     "tools/ownership.py",
     "tools/omp-defs.py",
     "tools/agent-defs.py",
+    "tools/brief_grammar.py",
     "tools/hooks.py",
     "tools/kit-rules.py",
     "tools/parity.py",
@@ -113,6 +115,18 @@ SYNC_CORPUS = (
     "skills/spec-design/scripts/specstate.py",
     "skills/spec-design/scripts/telemetry.py",
 )
+
+# a brief's grammar lines, as top-level frontmatter (an indented
+# continuation of a folded description never matches)
+GRAMMAR_LINE = re.compile(r"^(?:model|model-step|effort):.*\n", re.M)
+
+
+def with_grammar_lines(text: str, *lines: str) -> str:
+    """A brief's text with its grammar lines replaced by `lines`, last
+    in the frontmatter."""
+    front, _, body = text.partition("\n---\n")
+    return (GRAMMAR_LINE.sub("", front) + "\n"
+            + "".join(f"{line}\n" for line in lines) + "---\n" + body)
 
 
 class SyncShBase(unittest.TestCase):
@@ -370,6 +384,78 @@ class SyncShTests(SyncShBase):
         r = self.run_sync()
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("1024", r.stdout)
+
+    def developer_brief(self, *lines) -> Path:
+        """The corpus's developer brief, its grammar lines replaced."""
+        brief = self.repo / EXECUTE_SKILL / "agents" / "developer.md"
+        brief.write_text(with_grammar_lines(brief.read_text(), *lines))
+        return brief
+
+    def test_an_off_grammar_brief_stops_the_sync_before_any_write(self):
+        # omp-defs.py's preflight render is the whole sync's grammar gate:
+        # a token outside the allow-list refuses every install, the
+        # byte-copy ones (Claude, agy) included — they have no generator
+        # of their own to refuse
+        r0 = self.run_sync()
+        self.assertEqual(r0.returncode, 0, r0.stdout + r0.stderr)
+        before = self.home_snapshot()
+        brief = self.developer_brief("model: glm-4.6")
+        r = self.run_sync()
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("PREFLIGHT FAILED — nothing was written", r.stdout)
+        self.assertIn(f"{brief}: `model: glm-4.6` — model takes `inherit` "
+                      "or `sonnet`", r.stdout + r.stderr)
+        self.assertEqual(self.home_snapshot(), before)
+
+    def test_the_marker_and_effort_reach_omp_and_the_byte_copies(self):
+        # the brief is the artifact Claude Code reads, grammar lines
+        # included; omp's def renders them into omp's own vocabulary
+        brief = self.developer_brief("model: inherit", "model-step: step-up",
+                                     "effort: high")
+        r = self.run_sync()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        claude = self.home / ".claude" / "agents" / "developer.md"
+        self.assertEqual(claude.read_bytes(), brief.read_bytes())
+        omp = (self.home / ".omp" / "agent" / "agents"
+               / "developer.md").read_text()
+        self.assertIn('model: "@slow"\n', omp)
+        self.assertIn("thinking-level: high\n", omp)
+        self.assertNotIn("model-step", omp)
+        self.assertNotIn("effort", omp)
+        # the rendered def is what a later --check expects of it
+        r2 = self.run_sync("--check")
+        self.assertEqual(r2.returncode, 0, r2.stdout + r2.stderr)
+
+    def test_optional_dialects_carry_neither_grammar_line(self):
+        # a droid def is always `model: inherit`; opencode and Kilo defs
+        # carry no model line at all; none of the three forwards
+        # `model-step` or `effort` (Kilo would pass them to the provider)
+        for home in (".config/opencode", ".factory", ".config/kilo"):
+            (self.home / home).mkdir(parents=True)
+        self.developer_brief("model: inherit", "model-step: step-up",
+                             "effort: high")
+        r = self.run_sync()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        roots = {"droid": self.home / ".factory" / "droids",
+                 "opencode": self.home / ".config" / "opencode" / "agents",
+                 "kilo": self.home / ".config" / "kilo" / "agent"}
+        for target, root in roots.items():
+            with self.subTest(target=target):
+                text = (root / "developer.md").read_text()
+                self.assertIn("Execution-mode agent", text)  # body verbatim
+                fm = text.partition("\n---\n")[0]
+                self.assertNotIn("model-step", fm)
+                self.assertNotIn("effort", fm.lower())
+                if target == "droid":
+                    self.assertIn("\nmodel: inherit\n", fm)
+                else:
+                    self.assertNotIn("model:", fm)
+                # the omission is said, once per dialect per brief
+                notices = {line for line in r.stdout.splitlines()
+                           if line.startswith(
+                               f"notice {target} def developer.md: ")}
+                self.assertEqual(len(notices), 1, notices)
+        self.assertEqual(self.run_sync("--check").returncode, 0)
 
     def test_late_skills_root_collision_writes_nothing_anywhere(self):
         # A pending master update plus a hand-edit collision in the LAST

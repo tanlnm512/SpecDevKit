@@ -119,11 +119,17 @@ as part of the composite below)
   scoping 10 (reviewers: `disallowedTools` carrying Write/Edit; other
   briefs: a `tools:` list that omits Write, or an explicit write
   scope).
-- **A3 (10)** — 10 minus 3 per hardcoded provider-specific model name
-  in frontmatter (`opus`, `haiku`, `gpt-*`, `glm-*`, `gemini-*`,
-  `claude-*`), floor 0. `sonnet` is exempt: the family-level tier
+- **A3 (10)** — 10 minus 3 per frontmatter token outside the brief
+  grammar — `model:` takes `inherit` or `sonnet`; `model-step:` takes
+  `step-up`, only beside `model: inherit`; `effort:` takes `low`,
+  `medium` or `high` (spec-design D-097) — floor 0. A hardcoded
+  provider-specific model name (`opus`, `haiku`, `gpt-*`, `glm-*`,
+  `gemini-*`, `claude-*`) is one such token, counted once: the case
+  `HARDCODED_MODEL` names. `sonnet` is exempt: the family-level tier
   alias omp-defs translates to `@smol` (D-012), not a portability
-  defect.
+  defect; `model-step: step-up` is the second sanctioned alias (omp-defs
+  translates it to `@slow`). A penalty, never a gate: the generators
+  refuse an off-grammar brief, the grader reports it and exits 0.
 
 ## 5. Judgment checklist
 
@@ -208,3 +214,4 @@ the assessor fills defects and judgment columns.
 | 2026-10-06 | W1/W2 anchors updated for D-014: review twins anchor on the shared oracle path; the commit-stays-yours line is an enforced boundary form |
 | 2026-10-09 | Workflow unit type retired (dialects deleted, spec-to-prod D-035): skills + agent briefs remain, 11 dimensions |
 | 2026-10-27 | A1 grades the payload composite (brief + protocol + `_lenses.md`; spine headings count as method); A2 credits a Bash-less tools list as enforced no-commit; A3 exempts `sonnet` as the translated tier alias (D-012); intent/execute dogfood mappings added (own-type artifacts are live when they exist) |
+| 2026-12-02 | A3 widened from the provider-name regex to the brief grammar's positive allow-list (spec-design D-097): `model-step: step-up` named as the second sanctioned alias beside `sonnet`; a token outside the lists costs 3, a hardcoded provider name counted once |
