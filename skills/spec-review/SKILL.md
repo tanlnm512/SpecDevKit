@@ -13,7 +13,7 @@ description: >-
   (spec-build).
 metadata:
   owner: platform-core
-  version: "0.2.0"
+  version: "0.3.0"
 ---
 
 # spec-review — gated, confirmed code review (with optional fix loop)

@@ -3,6 +3,24 @@
 Release history. The skill began life 2026-11-11 as the kit's release
 phase: the `release` HUMAN node spec-build's D-014 deferred.
 
+## 0.3.0 — 2026-12-02
+
+Quality-first model-step and reasoning-effort assignments land on
+`spec-release-manager`, alongside the payload header pair and the
+shared model-steps reference.
+
+- `spec-release-manager` keeps `model: inherit` and adds
+  `model-step: step-up` and `effort: high`; `contracts/run.md` and
+  `agents/release-manager.md` carry `- Model step: step-up` and
+  `- Reasoning effort: high` as the first payload input (D-009,
+  spec-design D-100).
+- Adds `references/model-steps.md` (linked from `SKILL.md`) documenting
+  the brief grammar and per-harness routing (spec-design D-101).
+
+Migration: re-run `bash tools/sync.sh` to install the updated
+`spec-release-manager` brief. Existing release tags and `Released:`
+records are untouched.
+
 ## 0.2.0 — 2026-11-27
 
 The digest contract tightens: the tools report is read from the

@@ -5,6 +5,36 @@ middle phase of the split spec suite (spec-to-prod-split): gated intake
 over a validated intent, the authoring waves to the approve handoff —
 execution is spec-execute's, intake spec-intent's.
 
+## 0.3.0 — 2026-12-02
+
+The brief grammar becomes an allow-list (`model`, `model-step`,
+`effort`), every role takes its quality-first assignment, spawn
+payloads and run-ledger rows record model step and reasoning effort,
+and wave spawns cap at five payloads per message.
+
+- Brief frontmatter grammar (`model: inherit | sonnet`,
+  `model-step: step-up` beside `model: inherit` only,
+  `effort: low | medium | high`) is enforced by one allow-list across
+  generators (D-097). `spec-analyst` moves to `model: inherit` with
+  `effort: high` (`intent` and `constitution` payloads carry `medium`),
+  `spec-architect` and `spec-tester` carry `effort: high`, and
+  `spec-auditor` carries `model-step: step-up` with `effort: high`
+  (D-100).
+- `graph.py` emits `- Model step:` and `- Reasoning effort:` on every
+  spawn payload and adds `{effort}` alongside `{model}` for `--runner`
+  templates (D-098); `wave` and `digest` ledger rows record
+  `model_step` and `reasoning_effort` (D-099).
+- `specstate.py` and `graph.py` bound wave spawns to 5 payloads per
+  message by default (`--wave-width N`, `0` lifts) (D-102).
+- Adds `references/model-steps.md` (linked from `SKILL.md`), replacing
+  the retired `droid-modes.md` mapping and stating how each harness
+  routes model step and reasoning effort (D-101, amending D-017).
+
+Migration: re-run `bash tools/sync.sh` to refresh the installed agent
+defs and briefs. Existing docsets and prior run-ledger rows remain
+valid; custom `--runner` templates may use `{effort}` alongside
+`{model}`.
+
 ## 0.2.0 — 2026-11-27
 
 The approval trust root moves out of the workspace; the engine holds

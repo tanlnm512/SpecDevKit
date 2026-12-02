@@ -10,7 +10,7 @@ description: >-
   diff, or delivery — not for general code review (spec-review).
 metadata:
   owner: platform-core
-  version: "0.3.0"
+  version: "0.4.0"
 ---
 
 # spec-build — execution: approved docset → delivered commit
