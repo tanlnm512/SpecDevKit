@@ -438,7 +438,7 @@ frontmatter (no such documented field — the field table lists exactly `name`,
 the research-gate call, the approve and tick-commit gates, spec-discover's stages
 1 / 3 / 4 / 5, spec-review's dispatch and gate reading, spec-ship's and
 spec-release's previews, `Mode: fast` inline implementation — the session does
-these itself (HARNESS-FACTS.md:39 "Stages with user contact are always the
+these itself (HARNESS-FACTS.md:43 "Stages with user contact are always the
 orchestrator session's own" [local, read 2b′′]; spec-discover SKILL.md:230
 "Stages 1, 3, 4 and 5 are ALWAYS the session's"; x3 §7 lists the orchestrator as
 "the most step-sensitive recorded"). For them the only levers are the session's
@@ -475,7 +475,7 @@ The kit's largest waves, in order of width:
    run (no fix): 1 scout + 3 lenses + 3 triage + 1 crosslens + N confirmers +
    1 final = 9 + N").
 3. **spec-discover's three panelists** — "the panel always runs as one wave of
-   fresh, parallel, digest-only spawns" (HARNESS-FACTS.md:39 [local, read
+   fresh, parallel, digest-only spawns" (HARNESS-FACTS.md:43 [local, read
    2b′′]; `skills/spec-discover/contracts/run.md:13`, `:121-135`).
 4. **spec-design's shape wave** — plan ∥ tech ∥ qa at `**Effort**: large`, ONE
    merged designer payload at `**Effort**: standard` (spec-design D-024,
@@ -672,7 +672,7 @@ the record): the developer's final-action digest-file write (alone: economy / lo
 medium). Not a unit: the auditor's converge mode (no spawn).
 
 *4.2 — Orchestrator-session units: no `complexity` exists for them.* The session
-does these itself (HARNESS-FACTS.md:39 "Stages with user contact are always the
+does these itself (HARNESS-FACTS.md:43 "Stages with user contact are always the
 orchestrator session's own" [local, read 2b′′]; spec-discover SKILL.md:230 "Stages
 1, 3, 4 and 5 are ALWAYS the session's"). The only levers are the session's own
 model and effort (§ 3), so the last column is the effort the unit wants, not a

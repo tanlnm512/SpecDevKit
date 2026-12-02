@@ -26,6 +26,29 @@ generated companions (`wave2/matrix.json`, `wave2/matrix.md`,
 `wave2/appendix-c.md`), run `wave2/merge.py`, which never touches the
 report.
 
+## Nits closed (O-2, O-3, O-4)
+
+The wave3 review's open items are closed on the archived copies;
+`merge.py` was re-run over this archive, `assemble.py` was not:
+
+- **O-2** — the seven census-gap units of `wave3/census-gaps.md` were
+  added as `added_rows` in `wave2/calibration-overrides.json` (eight
+  entries beside the pre-existing `R-7` row) and `merge.py` re-run:
+  `matrix.json` now holds 90 rows (83 + 7) with no warnings, and
+  `matrix.md` / `appendix-c.md` are regenerated from it.
+- **O-3** — the correctness brief's balanced cell is step-up / high, via
+  an `overrides` entry for `spec-review` / `correctness` / `lens` and
+  the five canonical-report cells that state it.
+- **O-4** — the memo's `HARNESS-FACTS.md` citations are right by
+  content, checked against `main`. The final memo already cited
+  `HARNESS-FACTS.md:39` (the structured-ask row) at its four
+  structured-ask passages (lines 592, 856, 873, 933), so O-4 was already
+  satisfied there; the three user-contact quotes (lines 441, 478, 675)
+  quote the user-contact row and stay `HARNESS-FACTS.md:43`. F0.2 had
+  flipped those three to `:39` (O-4 read against the wrong row); F0.3
+  restored `:43` at them. `wave3/memo-critique.md` and
+  `fix/design-decisions.md` keep the old cites as records.
+
 ## Index
 
 ### `wave1/` — evidence wave (ten reports)
