@@ -202,6 +202,21 @@ class TestFactory(unittest.TestCase):
         )
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
 
+        res = _fixture.run(["review", "verdict", spec], fx.root)
+        self.assertEqual(res.returncode, 1)
+        self.assertEqual(res.stdout.strip(), "incomplete")
+        res = _fixture.run(["state", spec], fx.root)
+        self.assertIn("review: READY \u2014 attempt 1: no digest from ux",
+                      res.stdout.strip().splitlines())
+
+        f_ux = _fixture.digest_file(_fixture.UX_CLEAN)
+        res = _fixture.run(
+            ["review", "record", spec, "--attempt", "1",
+             "--reviewer", "ux", "--digest", str(f_ux)],
+            fx.root,
+        )
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+
         review = json.loads(
             (fx.spec_dir / "runs" / "review.json").read_text(encoding="utf-8"))
         finding = review["attempts"][0]["reviewers"]["code"]["findings"][0]
@@ -273,6 +288,12 @@ class TestFactory(unittest.TestCase):
         res = _fixture.run(
             ["review", "record", spec, "--attempt", "2",
              "--reviewer", "security", "--digest", str(f_sec)],
+            fx.root,
+        )
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        res = _fixture.run(
+            ["review", "record", spec, "--attempt", "2",
+             "--reviewer", "ux", "--digest", str(f_ux)],
             fx.root,
         )
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
@@ -384,6 +405,17 @@ class TestFactory(unittest.TestCase):
         self.assertEqual(res_val.returncode, 0, res_val.stderr)
         self.assertNotIn("Digest file:", res_val.stdout)
 
+    def _record_clean_panel(self, fx, attempt: int) -> None:
+        for lens, text in (("security", _fixture.SECURITY_CLEAN),
+                           ("ux", _fixture.UX_CLEAN)):
+            res = _fixture.run(
+                ["review", "record", str(fx.spec_dir), "--attempt",
+                 str(attempt), "--reviewer", lens,
+                 "--digest", str(_fixture.digest_file(text))],
+                fx.root,
+            )
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+
     def test_review_stuck_and_exhausted(self) -> None:
         fx = self._make_repo()
         spec = str(fx.spec_dir)
@@ -417,6 +449,7 @@ class TestFactory(unittest.TestCase):
             ).returncode,
             0,
         )
+        self._record_clean_panel(fx, 1)
         self.assertEqual(
             _fixture.run(
                 ["review", "rework", spec, "--attempt", "1"], fx.root
@@ -447,6 +480,7 @@ class TestFactory(unittest.TestCase):
             ).returncode,
             0,
         )
+        self._record_clean_panel(fx, 2)
         res = _fixture.run(["review", "verdict", spec], fx.root)
         self.assertEqual(res.returncode, 1)
         self.assertEqual(res.stdout.strip(), "stuck")
@@ -496,6 +530,7 @@ class TestFactory(unittest.TestCase):
             ).returncode,
             0,
         )
+        self._record_clean_panel(fx, 3)
         res = _fixture.run(["review", "verdict", spec], fx.root)
         self.assertEqual(res.returncode, 1)
         self.assertEqual(res.stdout.strip(), "exhausted")
@@ -524,6 +559,12 @@ class TestFactory(unittest.TestCase):
         spec_path.write_text(text, encoding="utf-8")
         self.assertEqual(_fixture.run(["lock", spec], fx.root).returncode, 0)
 
+        res = _fixture.run(
+            ["gate", "rule", spec, "--gate", "checks", "--ruling", "early"],
+            fx.root,
+        )
+        self.assertEqual(res.returncode, 4, res.stdout + res.stderr)
+
         res = _fixture.run(["gate", "run", spec], fx.root)
         self.assertEqual(res.returncode, 1)
         self.assertTrue(
@@ -550,6 +591,75 @@ class TestFactory(unittest.TestCase):
             ),
             res.stdout,
         )
+
+        # Build work after a run leaves no current run to rule on.
+        res = _fixture.run(["wave", "claim", spec, "--task", "T001"], fx.root)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        res = _fixture.run(
+            ["gate", "rule", spec, "--gate", "checks",
+             "--ruling", "owner accepted"],
+            fx.root,
+        )
+        self.assertEqual(res.returncode, 4, res.stdout + res.stderr)
+
+        # A ruling covers only the skip reason it was given for.
+        spec_path.write_text(
+            spec_path.read_text(encoding="utf-8").replace(
+                "none \u2014 no test runner", "none \u2014 runner offline", 1),
+            encoding="utf-8",
+        )
+        res = _fixture.run(["lock", spec, "--relock"], fx.root)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        res = _fixture.run(["gate", "run", spec], fx.root)
+        self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
+        self.assertIn("checks: SKIPPED \u2014 none \u2014 runner offline",
+                      res.stdout.strip().splitlines())
+
+    def _set_tasks(self, fx, t1_touches: str, t2_touches: str) -> None:
+        tasks_path = fx.spec_dir / "tasks.md"
+        text = tasks_path.read_text(encoding="utf-8")
+        text = text.replace(" (after T001)", "", 1)
+        text = text.replace("  Touches: `src/x.py`\n",
+                            f"  Touches: `{t1_touches}`\n", 1)
+        text = text.replace("  Touches: `src/auth/login.py`\n",
+                            f"  Touches: `{t2_touches}`\n", 1)
+        tasks_path.write_text(text, encoding="utf-8")
+
+    def test_wave_plan_defers_tasks_that_can_share_a_file(self) -> None:
+        fx = self._make_repo()
+        spec = str(fx.spec_dir)
+        original = (fx.spec_dir / "tasks.md").read_text(encoding="utf-8")
+        cases = [
+            ("src/new/a.py", "src/new/*.py", True),
+            ("src/new/", "src/new/a.py", True),
+            ("app/[id]/page.tsx", "app/[id]/page.tsx", True),
+            ("src/new/*.py", "src/new/*.py", True),
+            ("src/x.py", "src/auth/*.py", False),
+        ]
+        for t1, t2, overlaps in cases:
+            with self.subTest(t1=t1, t2=t2):
+                (fx.spec_dir / "tasks.md").write_text(
+                    original, encoding="utf-8")
+                self._set_tasks(fx, t1, t2)
+                res = _fixture.run(["wave", "plan", spec], fx.root)
+                self.assertEqual(res.returncode, 0, res.stderr)
+                expected = (["T001", "deferred: T002 (overlaps T001)"]
+                            if overlaps else ["T001", "T002"])
+                self.assertEqual(res.stdout.strip().splitlines(), expected)
+
+    def test_wave_plan_defers_overlap_with_running_task(self) -> None:
+        fx = self._make_repo()
+        spec = str(fx.spec_dir)
+        _approve_spec(fx.spec_dir)
+        self._set_tasks(fx, "src/x.py", "src/x.py")
+        self.assertEqual(_fixture.run(["lock", spec], fx.root).returncode, 0)
+        res = _fixture.run(["wave", "claim", spec, "--task", "T001"], fx.root)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+
+        res = _fixture.run(["wave", "plan", spec], fx.root)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(res.stdout.strip().splitlines(),
+                         ["deferred: T002 (overlaps T001)"])
 
     def test_review_diff_outside_git_skips(self) -> None:
         fx = self._make_repo()

@@ -43,6 +43,7 @@ discover ──▶ spec ──▶ build ──▶ review ──▶ validate ─�
 |  | AWAITING HUMAN | a task carries `(blocked)`, or `(in-progress)` with nothing admitted — the reason names the task |
 | `review` | done | build is done, a round is recorded, and the latest round's verdict is `clean` |
 |  | READY | build is done and no round is recorded — the first round |
+|  | READY | the latest round's verdict is `incomplete` — the reason names the reviewers still to record |
 |  | READY | the latest round's verdict is `rework` and the round was not yet sent back — the reason names `review rework --attempt N` |
 |  | READY | a round was sent back and built, or a validator `REWORK` opened one — the next round |
 |  | AWAITING HUMAN | the latest round's verdict is `stuck` or `exhausted` — `(review <verdict>)` |

@@ -43,6 +43,10 @@ SECURITY_CLEAN = (
     "tools: Read, Grep, Glob\n"
     "digest: lens security \u00b7 BLOCK 0 \u00b7 WARN 0 \u00b7 NIT 0\n"
 )
+UX_CLEAN = (
+    "tools: Read, Grep, Glob\n"
+    "digest: lens ux \u00b7 BLOCK 0 \u00b7 WARN 0 \u00b7 NIT 0\n"
+)
 VALIDATOR = (
     "tools: Read, Grep, Glob\n"
     "digest: verdict APPROVE \u00b7 gates 4/4 green \u00b7 blocks 0 "

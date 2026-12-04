@@ -205,6 +205,7 @@ def compute_wave_plan(specdir: Path) -> dict:
 
     blocked: list[str] = []
     candidates: list[dict] = []
+    running: list[dict] = []
     for entry in sorted(entries, key=_task_sort_key):
         tid = entry.get("id")
         if not tid or entry["struck"] or entry["done"]:
@@ -213,12 +214,14 @@ def compute_wave_plan(specdir: Path) -> dict:
             blocked.append(tid)
             continue
         if entry["in_progress"]:
+            running.append(entry)
             continue
         if not entry["has_marker"] or entry["open_round"] is not None:
             candidates.append(entry)
 
     admitted: list[str] = []
-    admitted_paths: list[tuple[str, set[str]]] = []
+    occupied = [(e["id"], docstate.expand_touches(repo, e["touches"]),
+                 e["touches"]) for e in running]
     deferred: list[dict] = []
 
     for entry in candidates:
@@ -228,17 +231,20 @@ def compute_wave_plan(specdir: Path) -> dict:
         if waiting is not None:
             deferred.append({"task": tid, "reason": f"after {waiting}"})
             continue
-        if len(admitted) >= contract.WAVE_WIDTH:
+        if len(occupied) >= contract.WAVE_WIDTH:
             deferred.append({"task": tid, "reason": "wave full"})
             continue
         paths = docstate.expand_touches(repo, entry["touches"])
-        overlap = next((other_id for other_id, other_paths in admitted_paths
-                        if paths & other_paths), None)
+        overlap = next(
+            (other_id for other_id, other_paths, other_touches in occupied
+             if paths & other_paths
+             or docstate.touches_overlap(entry["touches"], other_touches)),
+            None)
         if overlap is not None:
             deferred.append({"task": tid, "reason": f"overlaps {overlap}"})
             continue
         admitted.append(tid)
-        admitted_paths.append((tid, paths))
+        occupied.append((tid, paths, entry["touches"]))
 
     return {"admitted": admitted, "deferred": deferred, "blocked": blocked}
 
@@ -268,6 +274,14 @@ def _open_blocks_in(attempt_obj: dict) -> list[dict]:
     return out
 
 
+def _selected_panel(specdir: Path) -> list[tuple[str, str]]:
+    spec = docstate.read_spec(specdir)
+    surfaces = spec.get("surfaces") if spec.get("exists") else []
+    risk = spec.get("risk") if spec.get("exists") else None
+    return review_select.select_reviewers(
+        surfaces, risk, _changed_paths_for_plan(specdir))
+
+
 def compute_review_verdict(specdir: Path) -> tuple[str | None, str]:
     """(verdict, reason) — verdict is None when no review is recorded."""
     data = _review_data_raw(specdir)
@@ -281,6 +295,12 @@ def compute_review_verdict(specdir: Path) -> tuple[str | None, str]:
     if awaiting is not None and int(awaiting) > n:
         return "rework", (f"rework opened by the validator — ready for "
                           f"review attempt {int(awaiting)}")
+
+    recorded = set((latest.get("reviewers") or {}).keys())
+    missing = [r for r, _why in _selected_panel(specdir) if r not in recorded]
+    if missing:
+        return "incomplete", (f"attempt {n}: no digest from "
+                              f"{', '.join(missing)}")
 
     open_blocks = _open_blocks_in(latest)
     if not open_blocks:
@@ -390,36 +410,45 @@ def _changed_paths_for_plan(specdir: Path) -> list[str]:
 
 # --- gate state from ledger ---------------------------------------------
 
-def _gate_rulings(specdir: Path) -> dict[str, str]:
+# A ruling covers the skip it was given for: a later run keeps it only
+# while the gate skips for the same reason (same detail).
+def _gate_rulings(specdir: Path) -> dict[tuple[str, str], str]:
     ledger = docstate.read_ledger(specdir)
-    rulings: dict[str, str] = {}
+    rulings: dict[tuple[str, str], str] = {}
     for row in ledger["rows"]:
-        if row.get("kind") == "gate" \
-                and row.get("data", {}).get("action") == "rule":
-            g = row["data"].get("gate")
-            if g:
-                rulings[g] = row["data"].get("ruling", "")
+        data = row.get("data", {})
+        if row.get("kind") == "gate" and data.get("action") == "rule" \
+                and data.get("gate") and data.get("detail") is not None:
+            rulings[(data["gate"], data["detail"])] = data.get("ruling", "")
     return rulings
 
 
+# Build or review work after a run means the gates never saw that code.
+_GATE_STALE_KINDS = ("wave", "review", "lock")
+
+
 def _latest_gate_run(specdir: Path) -> dict | None:
-    """Latest `gate run` table from the ledger, updated with any
-    rulings recorded after it (or before it)."""
+    """Latest `gate run` table from the ledger, with the rulings that
+    cover its SKIPPED rows applied; None when no run postdates the last
+    build, review, or lock row."""
     ledger = docstate.read_ledger(specdir)
     latest = None
     for row in ledger["rows"]:
         if row.get("kind") == "gate" \
                 and row.get("data", {}).get("action") == "run":
             latest = row["data"]
+        elif row.get("kind") in _GATE_STALE_KINDS:
+            latest = None
     if latest is None:
         return None
     rulings = _gate_rulings(specdir)
     gates = []
     for g in latest.get("gates") or []:
         row = dict(g)
-        if row.get("status") == "SKIPPED" and row.get("gate") in rulings:
+        ruling = rulings.get((row.get("gate"), row.get("detail")))
+        if row.get("status") == "SKIPPED" and ruling is not None:
             row["status"] = "RULED"
-            row["detail"] = f"ruled: {rulings[row['gate']]}"
+            row["detail"] = f"ruled: {ruling}"
         gates.append(row)
     green = all(r["status"] in ("PASS", "RULED") for r in gates)
     return {"green": green, "gates": gates}
@@ -528,7 +557,7 @@ def compute_stations(specdir: Path) -> dict[str, dict[str, str]]:
         out["review"] = {"state": "READY", "reason": "no review recorded"}
     elif verdict == "clean":
         out["review"] = {"state": "done", "reason": vwhy}
-    elif verdict == "rework":
+    elif verdict in ("rework", "incomplete"):
         out["review"] = {"state": "READY", "reason": vwhy}
     else:
         out["review"] = {"state": f"AWAITING HUMAN (review {verdict})",
@@ -750,12 +779,7 @@ def cmd_wave_reopen(args) -> int:
 
 def cmd_review_plan(args) -> int:
     specdir = _spec_or_exit(args.spec)
-    spec = docstate.read_spec(specdir)
-    surfaces = spec.get("surfaces") if spec.get("exists") else []
-    risk = spec.get("risk") if spec.get("exists") else None
-    paths = _changed_paths_for_plan(specdir)
-    panel = review_select.select_reviewers(surfaces, risk, paths)
-    for reviewer, reason in panel:
+    for reviewer, reason in _selected_panel(specdir):
         if args.explain:
             print(f"{reviewer} \u2014 {reason}")
         else:
@@ -892,13 +916,15 @@ def cmd_review_rework(args) -> int:
                 if e.get("id") and not e["struck"]]
     task_paths = {e["id"]: docstate.expand_touches(repo, e["touches"])
                   for e in unstruck}
+    task_touches = {e["id"]: e["touches"] for e in unstruck}
 
     target_ids: set[str] = set()
     if open_blocks:
         for blk in open_blocks:
             bpath = Path(blk["path"]).as_posix()
             owners = [tid for tid, pset in task_paths.items()
-                      if bpath in pset]
+                      if bpath in pset or docstate.touches_overlap(
+                          task_touches[tid], [bpath])]
             if owners:
                 target_ids.update(owners)
             else:
@@ -993,9 +1019,10 @@ def cmd_gate_run(args) -> int:
     rows: list[dict] = []
 
     def add_row(gate: str, status: str, detail: str) -> None:
-        if status == "SKIPPED" and gate in rulings:
+        ruling = rulings.get((gate, detail))
+        if status == "SKIPPED" and ruling is not None:
             rows.append({"gate": gate, "status": "RULED",
-                         "detail": f"ruled: {rulings[gate]}"})
+                         "detail": f"ruled: {ruling}"})
         else:
             rows.append({"gate": gate, "status": status, "detail": detail})
 
@@ -1095,16 +1122,20 @@ def cmd_gate_rule(args) -> int:
     if not _verify_ledger_or_stop(specdir):
         return 1
     latest = _latest_gate_run(specdir)
-    if latest:
-        row = next((g for g in latest["gates"] if g["gate"] == args.gate),
-                   None)
-        if row and row["status"] == "FAIL":
-            print(f"refused: FAIL gate `{args.gate}` is never rulable",
-                  file=sys.stderr)
-            return 4
+    if latest is None:
+        print("refused: no current gate run — run `gate run` first",
+              file=sys.stderr)
+        return 4
+    row = next((g for g in latest["gates"] if g["gate"] == args.gate), None)
+    if row is None or row["status"] != "SKIPPED":
+        status = row["status"] if row else "absent"
+        print(f"refused: gate `{args.gate}` is {status}, not SKIPPED — "
+              "only a SKIPPED row is rulable", file=sys.stderr)
+        return 4
     _append_ledger(specdir, "gate", {
         "action": "rule",
         "gate": args.gate,
+        "detail": row["detail"],
         "ruling": args.ruling.strip(),
     })
     print(f"RULED {args.gate}: {args.ruling.strip()}")

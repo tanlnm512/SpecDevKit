@@ -75,6 +75,28 @@ class TestCheck(unittest.TestCase):
         self.assertIn("T001", res.stdout)
         self.assertIn("Touches:", res.stdout)
 
+    def test_generics_and_html_are_not_placeholders(self) -> None:
+        tech_path = self.fx.spec_dir / "tech.md"
+        tech_path.write_text(
+            tech_path.read_text(encoding="utf-8")
+            + "\nReturns `Promise<string>`; the panel sits in <details>.\n",
+            encoding="utf-8",
+        )
+        res = self._run_check("--contract-only")
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+
+    def test_empty_checks_header_fails_as_empty(self) -> None:
+        spec_path = self.fx.spec_dir / "spec.md"
+        spec_path.write_text(
+            spec_path.read_text(encoding="utf-8").replace(
+                "**Checks**: `true`", "**Checks**:", 1
+            ),
+            encoding="utf-8",
+        )
+        res = self._run_check("--contract-only")
+        self.assertEqual(res.returncode, 1)
+        self.assertIn("**Checks** header is empty", res.stdout)
+
     def test_tc_proving_nonexistent_requirement_fails(self) -> None:
         tests_path = self.fx.spec_dir / "tests.md"
         tests_path.write_text(

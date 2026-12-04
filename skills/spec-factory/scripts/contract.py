@@ -88,7 +88,7 @@ PATH_PATTERNS = {
 }
 
 # The verdict vocabularies of the two judging stations.
-REVIEW_VERDICTS = ("clean", "rework", "stuck", "exhausted")
+REVIEW_VERDICTS = ("incomplete", "clean", "rework", "stuck", "exhausted")
 VALIDATE_VERDICTS = ("APPROVE", "ESCALATE_HUMAN", "REWORK")
 
 # The digest roles (run.md § Digests) — the grammar names
@@ -151,6 +151,9 @@ STATION_TABLE = (
      "is `clean`"),
     ("", "READY",
      "build is done and no round is recorded — the first round"),
+    ("", "READY",
+     "the latest round's verdict is `incomplete` — the reason names the "
+     "reviewers still to record"),
     ("", "READY",
      "the latest round's verdict is `rework` and the round was not yet "
      "sent back — the reason names `review rework --attempt N`"),

@@ -57,6 +57,9 @@ signature or exhausted attempt cap. `contracts/run.md` arbitrates.
      digest whose `BLOCK` / `WARN` / `NIT` counts match its listed findings.
 7. Compute the verdict:
    `scripts/factory.py review verdict <spec>`
+   - `incomplete` (exit 1 — a reviewer `review plan` selected has no
+     digest in attempt N): record the missing reviewers' digests, then
+     compute the verdict again.
    - `clean` (exit 0 — zero open `BLOCK` findings in attempt N): `review`
      is `done`; run `scripts/factory.py next <spec>` to advance to
      `validate`.

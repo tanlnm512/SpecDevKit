@@ -118,6 +118,7 @@ contract, on the user's explicit yes.
 | | AWAITING HUMAN | a task carries `(blocked)`, or `(in-progress)` with nothing admitted — the reason names the task |
 | `review` | done | build is done, a round is recorded, and the latest round's verdict is `clean` |
 | | READY | build is done and no round is recorded — the first round |
+| | READY | the latest round's verdict is `incomplete` — the reason names the reviewers still to record |
 | | READY | the latest round's verdict is `rework` and the round was not yet sent back — the reason names `review rework --attempt N` |
 | | READY | a round was sent back and built, or a validator `REWORK` opened one — the next round |
 | | AWAITING HUMAN | the latest round's verdict is `stuck` or `exhausted` — `(review <verdict>)` |
@@ -134,12 +135,17 @@ never worked while an earlier one waits.
 
 `wave plan` admits candidates in id order. A candidate is an unstruck,
 unticked task that is not settled. A candidate whose `(after T###)`
-chain names a task that is not yet `(implemented)` or `[x]` waits. A
-task is admitted while the wave holds fewer than `WAVE_WIDTH` (5)
-tasks and its path set intersects nothing already admitted. A path
-set is the union of its `Touches:` entries: a glob expands against
-the repo, a directory is every file under it, a plain path is itself;
-no `Touches:` line is an empty set that conflicts with nothing.
+chain names a task that is not yet `(implemented)` or `[x]` waits. An
+`(in-progress)` task already holds its place and its paths in the
+wave. A task is admitted while the wave holds fewer than
+`WAVE_WIDTH` (5) tasks and its path set intersects nothing already
+in it. A path set is the union of its `Touches:` entries: a glob
+expands against the repo, a directory is every file under it, a plain
+path is itself; no `Touches:` line is an empty set that conflicts with
+nothing. Entries are also compared as written, so a file no task has
+created yet still conflicts: two entries conflict when one is the
+other or lies under it, when a literal matches a glob, or when two
+globs share a root directory.
 Everything else prints `deferred: T### (after T### | overlaps T### |
 wave full)`, and a `(blocked)` task prints `blocked: T###`.
 
@@ -163,6 +169,7 @@ opened ahead of recording it. A round N:
 
 | Verdict | When | The engine's edge |
 |---|---|---|
+| `incomplete` | a selected reviewer has no digest in round N | review is READY until every selected reviewer is recorded |
 | `clean` | no open BLOCK in round N | validate is READY |
 | `rework` | an open BLOCK, and N < MAX_ATTEMPTS | `review rework --attempt N` opens a fix round; build is READY |
 | `stuck` | a BLOCK signature of round N was also open in round N−1 | `AWAITING HUMAN (review stuck)` |
@@ -252,10 +259,14 @@ deviation. Its verdict is recorded with `validate record`.
 The gates are green when no row is FAIL and no row is SKIPPED. A
 SKIPPED row becomes RULED when the user rules it —
 `gate rule --gate <name> --ruling "<text>"` — and then does not
-block. A FAIL is never rulable. The session reads every command the
-docset embeds before it runs one. Each run and each ruling is a
-`gate` row in the ledger; the station reads the latest run with every
-ruling since applied.
+block. Only a SKIPPED row of the current run is rulable: a FAIL, a
+PASS, or a gate with no current run is refused. A ruling covers the
+skip it was given for, so a later run keeps the row RULED only while
+the gate skips for the same reason. The session reads every command
+the docset embeds before it runs one. Each run and each ruling is a
+`gate` row in the ledger; the station reads the latest run with its
+rulings applied. A run followed by a `wave`, `review`, or `lock` row
+is stale — the gates never saw that work — and counts as no run.
 
 ## Human gates
 
@@ -384,11 +395,11 @@ reviewer, or gate, an off-vocabulary word, or a refused state.
 | `review plan <spec> [--explain]` | one reviewer per line, the reason with `--explain` | 0 |
 | `review diff <spec> [--base R]` | `runs/review/diff.patch` and `paths.txt` | 0 |
 | `review record <spec> --attempt N --reviewer R --digest F` | `runs/review.json` + a ledger row | 0 · 1 malformed · 3 tools short |
-| `review verdict <spec>` | `clean` · `rework` · `stuck` · `exhausted` | 0 clean · 1 otherwise · 3 none recorded |
+| `review verdict <spec>` | `incomplete` · `clean` · `rework` · `stuck` · `exhausted` | 0 clean · 1 otherwise · 3 none recorded |
 | `review rework <spec> --attempt N [--override]` | `(fix N/3)` on the owning tasks, the round marked `rework`, any validator verdict voided | 0 · 4 past the cap |
 | `review resolve <spec> --finding F-<…> --status rejected --why "<text>"` | the finding's status in `runs/review.json` | 0 |
 | `gate run <spec> [--json]` | a `gate` row in the ledger | 0 green · 1 otherwise |
-| `gate rule <spec> --gate <name> --ruling "<text>"` | the ruling as a `gate` row in the ledger | 0 |
+| `gate rule <spec> --gate <name> --ruling "<text>"` | the ruling, with the skip it covers, as a `gate` row in the ledger | 0 · 4 not a SKIPPED row of the current run |
 | `validate record <spec> --digest F` | `runs/validate.json` + a ledger row | 0 · 1 malformed · 3 tools short |
 | `lock <spec> [--relock]` | `contract.lock.json` | 0 · 4 unless `Status: approved`, or locked without `--relock` |
 | `payload <spec> --role <role> [--task T###] [--attempt N]` | the engine-owned payload lines | 0 |

@@ -14,17 +14,29 @@ No CLI: exit-code contracts live in check.py and factory.py.
 """
 from __future__ import annotations
 
+import fnmatch
 import glob
 import hashlib
 import json
+import posixpath
 import re
 from pathlib import Path
 
 # --- shared line shapes -------------------------------------------------
 
 # Template placeholders: <name>, <verb phrase> … (letters, spaces,
-# hyphens only — real markdown like <br> never matches).
-PLACEHOLDER = re.compile(r"<[a-z][a-z -]{2,}>")
+# hyphens only). A word character before `<` is a generic such as
+# Promise<string>, and an HTML element name is real markup.
+_HTML_ELEMENTS = (
+    "abbr", "article", "aside", "audio", "blockquote", "button", "caption",
+    "center", "cite", "code", "dfn", "details", "dialog", "div", "figcaption",
+    "figure", "footer", "form", "header", "iframe", "img", "input", "kbd",
+    "label", "main", "mark", "nav", "option", "picture", "pre", "samp",
+    "section", "select", "small", "source", "span", "strong", "sub",
+    "summary", "sup", "table", "tbody", "td", "textarea", "tfoot", "th",
+    "thead", "time", "tr", "var", "video")
+PLACEHOLDER = re.compile(
+    r"(?<!\w)<(?!(?:%s)>)[a-z][a-z -]{2,}>" % "|".join(_HTML_ELEMENTS))
 NEEDS_CLARIFICATION = "NEEDS CLARIFICATION"
 # Whatever sits inside an HTML comment (<!-- … -->) is prose: the
 # engine never parses an entry, an id, or a placeholder from it
@@ -32,12 +44,12 @@ NEEDS_CLARIFICATION = "NEEDS CLARIFICATION"
 HTML_COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
 
 # spec.md / intent.md bold-key headers (backticked words tolerated).
-STATUS_LINE = re.compile(r"(?m)^\*\*Status\*\*:\s*`?([A-Za-z]+)")
-TYPE_LINE = re.compile(r"(?m)^\*\*Type\*\*:\s*`?([A-Za-z]+)")
-TIER_LINE = re.compile(r"(?m)^\*\*Tier\*\*:\s*`?([A-Za-z]+)")
-RISK_LINE = re.compile(r"(?m)^\*\*Risk\*\*:\s*`?([A-Za-z]+)")
-SURFACES_LINE = re.compile(r"(?m)^\*\*Surfaces\*\*:\s*(.+)$")
-CHECKS_LINE = re.compile(r"(?m)^\*\*Checks\*\*:\s*(.+)$")
+STATUS_LINE = re.compile(r"(?m)^\*\*Status\*\*:[ \t]*`?([A-Za-z]+)")
+TYPE_LINE = re.compile(r"(?m)^\*\*Type\*\*:[ \t]*`?([A-Za-z]+)")
+TIER_LINE = re.compile(r"(?m)^\*\*Tier\*\*:[ \t]*`?([A-Za-z]+)")
+RISK_LINE = re.compile(r"(?m)^\*\*Risk\*\*:[ \t]*`?([A-Za-z]+)")
+SURFACES_LINE = re.compile(r"(?m)^\*\*Surfaces\*\*:[ \t]*(.+)$")
+CHECKS_LINE = re.compile(r"(?m)^\*\*Checks\*\*:[ \t]*(.*)$")
 # The delivery record — `commit @ <sha>` (or `commit @ -` without git).
 DELIVERED_LINE = re.compile(
     r"Delivered\*\*{0,2}\s*:\s*commit\s+@\s*`?([0-9a-f]{7,40}|-)")
@@ -220,6 +232,8 @@ def checks_command(checks: str | None) -> tuple[str | None, str | None]:
     # Backticks come off first: the contract prints the skip form
     # quoted the same way it prints the command.
     value = checks.strip().strip("`").strip()
+    if not value:
+        return None, None
     if value.lower().startswith("none"):
         why = value[4:].strip().lstrip("\u2014-").strip()
         return None, why or "none"
@@ -543,6 +557,14 @@ def read_validate(specdir: Path) -> dict:
 
 # --- Touches expansion ----------------------------------------------------
 
+def _has_glob(entry: str) -> bool:
+    return any(c in entry for c in "*?[")
+
+
+def _norm_touch(entry: str) -> str:
+    return posixpath.normpath(entry.strip())
+
+
 def expand_touches(repo_root: Path | None, touches: list[str]) -> set[str]:
     """A task's path set: the union of its Touches entries, as
     repo-relative, posix-normalized paths — a glob expands against the
@@ -562,17 +584,51 @@ def expand_touches(repo_root: Path | None, touches: list[str]) -> set[str]:
         entry = (entry or "").strip()
         if not entry:
             continue
-        if any(c in entry for c in "*?["):
-            for hit in glob.glob(str(root / entry), recursive=True):
-                p = Path(hit)
-                if p.is_file():
-                    out.add(rel(p))
-            continue
         p = root / entry
+        if _has_glob(entry) and not p.exists():
+            for hit in glob.glob(str(root / entry), recursive=True):
+                hp = Path(hit)
+                if hp.is_file():
+                    out.add(rel(hp))
+            continue
         if p.is_dir():
             for hit in p.rglob("*"):
                 if hit.is_file():
                     out.add(rel(hit))
         else:
-            out.add(Path(entry).as_posix())
+            out.add(_norm_touch(entry))
     return out
+
+
+def _within(path: str, parent: str) -> bool:
+    return parent in ("", ".") or path == parent \
+        or path.startswith(parent + "/")
+
+
+def _glob_root(pattern: str) -> str:
+    parts = pattern.split("/")
+    stop = next(i for i, part in enumerate(parts) if _has_glob(part))
+    return "/".join(parts[:stop])
+
+
+def _touch_entries_overlap(a: str, b: str) -> bool:
+    if _within(a, b) or _within(b, a):
+        return True
+    a_glob, b_glob = _has_glob(a), _has_glob(b)
+    if a_glob and b_glob:
+        ra, rb = _glob_root(a), _glob_root(b)
+        return _within(ra, rb) or _within(rb, ra)
+    if a_glob or b_glob:
+        pattern, literal = (a, b) if a_glob else (b, a)
+        return fnmatch.fnmatchcase(literal, pattern) \
+            or _within(_glob_root(pattern), literal)
+    return False
+
+
+def touches_overlap(a: list[str], b: list[str]) -> bool:
+    """Whether two Touches lists can name the same file, judged on the
+    entries themselves — files a task has not created yet expand to
+    nothing, so the expanded path sets alone miss those conflicts."""
+    na = [_norm_touch(e) for e in a or [] if (e or "").strip()]
+    nb = [_norm_touch(e) for e in b or [] if (e or "").strip()]
+    return any(_touch_entries_overlap(x, y) for x in na for y in nb)
