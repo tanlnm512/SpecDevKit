@@ -7,6 +7,11 @@
 - Status: findings only, nothing was posted to the PR. Every finding below was
   reproduced on a scratch copy built from the shipped templates; the repository
   working tree was not modified
+- Resolution: 2026-12-04 — all seventeen fixed on
+  `docs/pr-15-spec-factory-review`; see
+  [Resolution](#resolution--2026-12-04) for the fix and the evidence per
+  finding, and [Appendix C](#appendix-c--verify-csh-f8-f9-f10-f16-f17-and-the-document-facts)
+  for the repro script the findings above did not carry
 - Not re-reported: the limits the PR description already owns (no test for the
   1800 s gate timeout, undetectable loss of the last gate rows, crash between a
   record write and its ledger row, Windows lock path, the "cannot lock"
@@ -833,4 +838,196 @@ raw1 = (spec / 'tasks.md').read_bytes()
 print('  tail before:', raw0[-11:], ' after:', raw1[-13:], ' U+FFFD written:', b'\xef\xbf\xbd' in raw1)
 for f in ['tasks.md', 'runs/ledger.jsonl', 'contract.lock.json', 'spec.md']:
     print(f'  {oct((spec / f).stat().st_mode & 0o777)} {f}')
+```
+
+---
+
+## Resolution — 2026-12-04
+
+All seventeen findings are fixed on branch `docs/pr-15-spec-factory-review`.
+Each was verified two ways: its repro re-run on the fixed tree (the
+Appendix A and B scripts unchanged, plus Appendix C for the findings they
+do not cover), and a regression test written before its fix and seen red.
+An independent read-only review pass then judged every finding against
+per-finding acceptance criteria and raised five risks; two became fixes
+(noted under F4 and F17) and three stand as designed (listed below).
+
+| ID | Fix | Evidence on the fixed tree |
+|----|-----|-----------------------------|
+| F1 | `review rework` never reuses a round number a target carries — the next number no target carries is written — and refuses with exit 4, nothing written, when there is no unstruck target or the round is already open on a target. Stdout and the ledger row carry the number actually opened. | Appendix A step 3: `opened fix round 3/3 on: T001`, then `NEXT: build — READY — 1 task(s) ready: T001` (was a hollow `2/3`, then `NEXT: review … attempt 3`). Tests: `test_validator_rework_then_block_opens_a_new_fix_round`, `test_review_rework_refuses_when_it_would_open_nothing`, `test_review_rework_refuses_while_a_target_still_builds_the_round` |
+| F2 | The builder payload embeds `notes/T###.md` under `### Fix-round evidence` when the file exists; the brief's `blocked: no failure evidence` rule applies only when that file exists; run.md § Payloads and stations/build.md say so. | Appendix A step 5: the payload lines mentioning notes/evidence go from `[]` to the section and its content. Test: `test_builder_payload_embeds_fix_round_evidence` |
+| F3 | Every `subprocess.run(..., text=True)` in `factory.py` passes `errors="replace"` (four sites). | Appendix B (d): no `UnicodeDecodeError`, and the gate row reaches the ledger (1 → 2; was 1 → 1 with a traceback). The run still exits 1 there because the script edits the locked `**Checks**` line — the `lock` gate reporting drift, which is correct. Tests: `test_gate_run_survives_non_utf8_command_output`, `test_review_diff_survives_non_utf8_bytes` |
+| F4 | `PLACEHOLDER` matches any angle-bracketed run of prose that starts with a letter — capitals, digits, and a token that wraps onto the next line — while still excluding generics (`Promise<string>`), HTML elements and CommonMark autolinks. The gate saw 51 of the 97 placeholders the templates ship and now sees all 97; the "placeholder survived" messages name the token. | Appendix B (a)-(c): 0 unseen tokens in every template (was 4, 5, 12, 0, 0, 15). Appendix C's last section: a scaffold filled only where the old gate could see now fails both gates, naming `<YYYY-MM-DD>`. Tests: `test_placeholder_gate_sees_every_shipped_template_token` (an over-broad oracle over the seven templates), `test_placeholder_gate_sees_the_shapes_the_old_gate_missed`, `test_mostly_unfilled_intent_fails_naming_first_survivor`, the extended `test_generics_and_html_are_not_placeholders` |
+| F5 | `_atomic_write` carries the target's existing mode onto the temp file; a new file gets `0o666 & ~umask`. | Appendix B (g): `0o644` on tasks.md, runs/ledger.jsonl and contract.lock.json (was `0o600`). Test: `test_atomic_writes_keep_the_file_mode` |
+| F6 | `_rewrite_holder_lines` decodes the holder strictly and refuses, before any write, naming the file and the byte offset (exit 1). | Appendix B (g): `refused: tasks.md holds a byte that is not UTF-8 at offset 972`, the byte intact, `U+FFFD written: False`. Test: `test_marker_verb_refuses_to_rewrite_a_holder_that_is_not_utf8` |
+| F7 | `_has_glob` is gone; `expand_touches` uses `_is_pattern`, so brackets alone are a literal path. | Appendix B (e): `app2/[id]/page.tsx` expands to itself (was a character-class sibling, or nothing). Test: `test_bracket_only_touches_expand_as_literal_paths` |
+| F8 | One helper, `_diff_inputs`, feeds the reviewer and the validator payloads: the diff and path list, or the `SKIPPED` notice with the `Touches:` files. | Appendix C: the validator payload in a non-git tree carries `- Diff: SKIPPED — …` and `- Touches: …` (carried nothing). Test: `test_validator_payload_names_the_skipped_diff` |
+| F9 | review-protocol.md says a missing `Read` is refused — the schema's actual requirement for a reviewer. | The claim about `Grep`/`Glob` is gone; `digest_schema.py` is unchanged. |
+| F10 | The last-key rule is stated in shared-protocol.md § Digest validation, next to the free-text key in the four briefs, and in run.md § Digests. | Six documents state it (was none); the schema's refusal is unchanged. |
+| F11 | sizing.md no longer calls `none` off-vocabulary; it names no surface, as run.md § Headers says. | — |
+| F12 | SKILL.md and the factory.py module docstring say `notes/T###.md` is append-only for the builder (its own task id) and the session. | Agrees with run.md § The engine. |
+| F13 | `_parse_test_cases` strips whitespace before the dash. | Appendix B (f): `no browser automation` for both dash forms (was doubled). Test: `test_manual_proof_reason_strips_its_separator` |
+| F14 | The builder brief reads tech.md at full tier only. | — |
+| F15 | The `tools/brief_grammar.py` citation is gone from model-assignment.md and from run.md § Roles (a second copy the finding did not list). | No file under the skill cites it. |
+| F16 | `HUMAN_GATES` is dropped — the generated station table is the record of every gate. `REVIEW_VERDICTS` and `VALIDATE_VERDICTS` are bound once in factory.py and the validator grammar's verdict kind is built from the latter in digest_schema.py; `DIGEST_ROLES` pins the schema's role tables at import. No verdict literal remains in `compute_review_verdict`, `compute_stations` or `cmd_review_verdict`. | Appendix C: each surviving constant has an engine or schema reader (was none). Tests: the extended `test_contract_constants`, `test_role_tables_and_verdict_kind_are_the_contract` |
+| F17 | `skill_dogfood_targets` has a `spec-factory` branch: a factory spec dir is one whose spec.md carries the parser-exact `**Checks**:` header — `**Tier**` is not a discriminator, three sibling templates carry it — gated by the skill's own `check.py`. | Appendix C: a factory-shaped dir becomes a target and a non-factory one does not (was `[]` for both). Test: `test_spec_factory_dogfood_targets_are_factory_spec_dirs` |
+
+### Gates
+
+- `skills/spec-factory/tests/run.sh`: 63 tests (48 before), green on Python 3.14 and 3.10.
+- `tools/tests`: 310 tests green — 267 across the nineteen other files on 3.14, and `test_sync.py`'s 43 run serially (569 s).
+- `python3 tools/drift-check.py`: OK on 3.14 and 3.10. `python3 -m compileall -q skills tools`: clean on 3.10.
+- The root personas were regenerated with `tools/agent-defs.py` and are byte-identical to their briefs.
+
+### Calls made beyond the letter of the findings
+
+- **F1 refuses on any open target**, not only on every one: a round still being built on one task never gets a second open round stacked beside it. The playbooks now say that the N passed to `payload --attempt` and `wave done --round` is the open marker's number.
+- **F4 goes further than the suggested regex**, which was single-line and would still have missed the seven shipped placeholders that wrap onto a second line. It also names the offending token, so a false positive is actionable. Known limit: element names and URL schemes are recognized in lowercase only. Case-insensitive matching was tried and reverted — the templates ship `<Area>` and `<Main control, …>`, which are the `area` and `main` elements in another case, so no case rule can tell them from markup.
+- **F9 was fixed in the document, not the schema.** A reviewer without `Grep` or `Glob` can still read the diff; the handshake refuses what voids the artifact.
+- **F17 reads tolerantly** (`errors="replace"`): the header match is ASCII, and a strict read would have carried the F3 failure class into the grader.
+
+### Left as designed
+
+- `digest_schema.py` raises at import when its tables drift from `contract.DIGEST_ROLES` — loud at startup beats a wrong verdict inside a verb.
+- `_atomic_write` reads the umask by setting it to 0 and restoring it; the CLI is single-threaded.
+- A rework whose requested round is open on an unstruck task that is not a target neither refuses nor bumps. It takes a session that records a review before build finishes, and no task can end up with two open rounds.
+
+### Outside this review, observed while gating
+
+`tools/tests/test_sync.py` fans its cases out one worker per CPU. On a 10-core machine the nine full-install cases starve each other past their 300 s limit — nine `TimeoutExpired` errors on the untouched tree — while one full `tools/sync.sh` alone finishes in 119 s and the same 43 cases pass serially. Not a product defect, and not addressed here.
+
+## Appendix C — `verify-c.sh` (F8, F9, F10, F16, F17, and the document facts)
+
+Appendix A and B cover F1–F7 and F13. This script covers the rest: the
+validator payload when the diff is skipped (F8), the reviewer tool
+requirement (F9), the last-key rule (F10), the readers of the four
+vocabulary constants (F16), and the document facts F11, F12, F14 and F15.
+F17 needs a discriminating check — with no live factory spec in this
+repository `skill_dogfood` prints the same message whether or not a
+mapping exists — so it builds a temporary root holding one factory-shaped
+spec dir and one that is not. Its last section is the other half of F4:
+the same scaffold as Appendix B, filled only where the old gate could see.
+
+Save as `verify-c.sh` and run from the repository root: `bash verify-c.sh`.
+Writes nothing inside the repository.
+
+```bash
+#!/usr/bin/env bash
+# Repros for the findings Appendix A/B do not cover: F8, F9, F10, F16
+# (engine + schema) and the doc facts F11, F12, F14, F15, plus a
+# discriminating check for F17 (tools/grade.py).
+# Run from the repository root:  bash <this>.sh
+# Writes nothing inside the repository.
+set -u
+SKILL=skills/spec-factory
+S=$SKILL/scripts
+T=$(mktemp -d "${TMPDIR:-/tmp}/sf-p3-XXXXXX")
+export PYTHONDONTWRITEBYTECODE=1
+
+echo "=== F8: validator payload when the diff is SKIPPED (non-git scratch dir)"
+python3 - "$T" <<'EOF'
+import shutil, sys
+from pathlib import Path
+sys.path.insert(0, str(Path("skills/spec-factory/tests").resolve()))
+import _fixture
+fx = _fixture.make_repo()
+shutil.copytree(fx.spec_dir, Path(sys.argv[1]) / "specs" / "demo")
+shutil.rmtree(fx.root)
+EOF
+(cd "$T" && python3 "$OLDPWD/$S/factory.py" review diff specs/demo | sed 's/^/    /')
+(cd "$T" && python3 "$OLDPWD/$S/factory.py" payload specs/demo --role factory-validator \
+    | grep -n -i 'diff\|paths\|SKIPPED\|Touches' | sed 's/^/    /'; echo "    grep exit=${PIPESTATUS[1]} (1 = no SKIPPED notice in the payload)")
+
+echo
+echo "=== F9: reviewer reporting Read only --require-tools (protocol says Read, Grep, or Glob is refused)"
+printf 'tools: Read\ndigest: lens code · BLOCK 0 · WARN 0 · NIT 0\n' \
+    | python3 "$S/digest_schema.py" validate reviewer code --require-tools | sed 's/^/    /'
+echo "    exit=${PIPESTATUS[1]}"
+echo "    protocol sentence:"; grep -n "missing \`Read\`, \`Grep\`" "$SKILL/protocol/review-protocol.md" | sed 's/^/    /'
+
+echo
+echo "=== F10: a last key holding the separator is refused; do the shared rules say so?"
+printf 'tools: Read, Grep, Glob, Bash, Write, Edit\ndigest: task T001 · status implemented · files 1 · commit-line none · deviation none · note cmd red · fixed in src/a.py\n' \
+    | python3 "$S/digest_schema.py" validate builder | sed 's/^/    /'
+echo "    exit=${PIPESTATUS[1]}"
+echo "    last-key / separator rule stated in:"
+for f in protocol/shared-protocol.md agents/factory-builder.md agents/factory-validator.md \
+         agents/factory-spec-writer.md agents/factory-test-writer.md contracts/run.md; do
+    n=$(grep -c -i "last key" "$SKILL/$f")
+    echo "      $f: $n line(s) mention 'last key'"
+done
+
+echo
+echo "=== F16: readers of the four vocabulary constants (outside scripts/contract.py)"
+for c in HUMAN_GATES REVIEW_VERDICTS VALIDATE_VERDICTS DIGEST_ROLES; do
+    echo "    $c: $(grep -rl "$c" --include='*.py' skills/spec-factory | grep -v 'scripts/contract.py' | tr '\n' ' ')"
+done
+
+echo
+echo "=== F17: grade.py -- spec-factory mapping (discriminating: a factory-shaped spec dir must become a target)"
+python3 - <<'EOF' | sed 's/^/    /'
+import shutil, sys, tempfile
+from pathlib import Path
+root = Path(tempfile.mkdtemp(prefix="sf-grade-"))
+sys.path.insert(0, "tools")
+import grade
+(root / "skills" / "spec-factory" / "scripts").mkdir(parents=True)
+shutil.copy("skills/spec-factory/scripts/check.py", root / "skills" / "spec-factory" / "scripts")
+for name, extra in (("factory-demo", "**Tier**: tiny\n**Checks**: `true`\n"), ("legacy-spec", "**Tier**: tiny\n")):
+    d = root / "specs" / name
+    d.mkdir(parents=True)
+    (d / "spec.md").write_text("# Spec: x\n\n**Status**: draft\n" + extra)
+grade.ROOT, grade.SKILLS_DIR = root, root / "skills"
+targets = grade.skill_dogfood_targets("spec-factory")
+print("targets:", [t[0] for t in targets] or "[]  <- unmapped")
+print("skill_dogfood('spec-factory'):", grade.skill_dogfood("spec-factory"))
+shutil.rmtree(root)
+EOF
+
+echo
+echo "=== F11: sizing.md calls the accepted surface value off-vocabulary"
+grep -n "or \`none\`" "$SKILL/references/sizing.md" | sed 's/^/    /'
+echo "    docstate accepts none: $(grep -n 'surfaces == \["none"\]' "$S/docstate.py")"
+
+echo
+echo "=== F12: who writes notes/T###.md"
+grep -n "notes/T###.md\`" "$SKILL/SKILL.md" | sed 's/^/    /'
+grep -n "notes/\` is append-only" "$SKILL/contracts/run.md" | sed 's/^/    /'
+grep -n "notes/T###.md" "$SKILL/agents/factory-builder.md" | sed 's/^/    /'
+
+echo
+echo "=== F14: builder brief reads tech.md unconditionally (tiny tier has none)"
+grep -n "tech.md's design" "$SKILL/agents/factory-builder.md" | sed 's/^/    /'
+grep -n "no tech.md" "$SKILL/contracts/run.md" | sed 's/^/    /'
+
+echo
+echo "=== F15: skill docs citing tools/brief_grammar.py, which does not ship inside the skill"
+grep -rn "tools/brief_grammar.py" "$SKILL" | grep -v "^$SKILL/scripts" | sed 's/^/    /'
+echo "    ships inside the skill? $([ -e "$SKILL/tools/brief_grammar.py" ] && echo yes || echo NO)"
+
+echo
+echo "=== F4b: a scaffold filled ONLY where the old gate could see (Appendix B's scaffold before the fix)"
+python3 - "$T" <<'EOF' | sed 's/^/    /'
+import re, subprocess, sys
+from pathlib import Path
+T = Path("skills/spec-factory/templates")
+spec = Path(sys.argv[1]) / "specs" / "legacy"
+spec.mkdir(parents=True)
+legacy = re.compile(r"(?<!\w)<[a-z][a-z -]{2,}>")   # the pre-fix gate
+for name in ("intent.md", "spec.md", "tech.md", "tests.md", "tasks.md", "ux.md"):
+    t = (T / name).read_text(encoding="utf-8")
+    t = t.replace("<version @ sha>", "1.0 @ abcdef1234")
+    t = t.replace("<repo check command>", "true").replace("<command>", "true")
+    t = t.replace("<path-a>", "src/a.py").replace("<path-b>", "src/b.py")
+    t = t.replace("**Status**: draft", "**Status**: approved")
+    (spec / name).write_text(legacy.sub("filled", t), encoding="utf-8")
+for args in (["--intent-only"], []):
+    p = subprocess.run([sys.executable, "skills/spec-factory/scripts/check.py",
+                        str(spec), *args], capture_output=True, text=True)
+    print(f"check.py {' '.join(args) or '(intent + contract)'}: exit {p.returncode}")
+    for line in p.stdout.strip().splitlines()[:2]:
+        print("    " + line[:170])
+EOF
+
+rm -rf "$T"
 ```
