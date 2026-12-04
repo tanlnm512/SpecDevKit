@@ -182,7 +182,13 @@ def _test_problems(tests: dict, requirements: set[str],
             continue
         for tc in entry.get("proves", []):
             owners.setdefault(tc, []).append(entry["id"])
+    seen: set[str] = set()
     for tc in (tests.get("entries") or []):
+        if tc["id"] in seen:
+            problems.append({"section": "tests",
+                             "message": f"{tc['id']} is defined twice"})
+            continue
+        seen.add(tc["id"])
         proves = tc.get("proves")
         if proves is None:
             problems.append({"section": "tests",
@@ -254,7 +260,8 @@ def _shape_problems(spec: dict, tasks: dict) -> list[dict]:
     else:
         body = tasks.get("text") or ""
         offset = 1
-    for i, line in enumerate(body.splitlines(), offset):
+    for i, line in enumerate(
+            docstate.strip_comments(body).splitlines(), offset):
         if TASKISH.match(line) and not docstate.ENTRY_LINE.match(line):
             problems.append({"section": "tasks",
                              "message": f"line {i} names a task outside "
@@ -280,7 +287,10 @@ def contract_problems(specdir: Path, lock_drift: bool = False) -> list[dict]:
     if lock_drift and spec["status"] == "approved":
         state = docstate.read_contract(specdir)
         lock = state["lock"]
-        if lock.get("exists") and lock.get("fingerprint") is not None \
+        if lock.get("parse_error"):
+            problems.append({"section": "lock",
+                             "message": lock["parse_error"]})
+        elif lock.get("exists") and lock.get("fingerprint") is not None \
                 and lock["fingerprint"] != state["current"]:
             problems.append({"section": "lock",
                              "message": "contract drift since approval"})

@@ -87,6 +87,14 @@ PATH_PATTERNS = {
     "ui": UI_PATH_PATTERNS,
 }
 
+# One writing verb per spec at a time (runs/<WRITE_LOCK_NAME>); a
+# waiting verb gives up after WRITE_LOCK_WAIT_S.
+WRITE_LOCK_NAME = ".write.lock"
+WRITE_LOCK_WAIT_S = 120
+# A Checks or Proof command still running after this many seconds fails
+# its gate.
+GATE_COMMAND_TIMEOUT_S = 1800
+
 # The verdict vocabularies of the two judging stations.
 REVIEW_VERDICTS = ("incomplete", "clean", "rework", "stuck", "exhausted")
 VALIDATE_VERDICTS = ("APPROVE", "ESCALATE_HUMAN", "REWORK")

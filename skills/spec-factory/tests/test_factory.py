@@ -5,7 +5,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import shutil
+import subprocess
+import time
 import sys
 import tempfile
 import unittest
@@ -359,6 +362,8 @@ class TestFactory(unittest.TestCase):
         res = _fixture.run(["ledger", "verify", spec], fx.root)
         self.assertEqual(res.returncode, 1)
         self.assertIn("BROKEN: row 3", res.stdout)
+        res = _fixture.run(["state", spec], fx.root)
+        self.assertEqual(res.returncode, 1, res.stdout)
 
         before = _snapshot(fx.spec_dir)
         res = _fixture.run(
@@ -660,6 +665,94 @@ class TestFactory(unittest.TestCase):
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertEqual(res.stdout.strip().splitlines(),
                          ["deferred: T002 (overlaps T001)"])
+
+    def _locked(self) -> tuple[_fixture.RepoFixture, str]:
+        fx = self._make_repo()
+        spec = str(fx.spec_dir)
+        _approve_spec(fx.spec_dir)
+        res = _fixture.run(["lock", spec], fx.root)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        return fx, spec
+
+    def test_writes_wait_for_the_write_lock_and_clear_a_stale_one(self) -> None:
+        fx, spec = self._locked()
+        lock = fx.spec_dir / "runs" / ".write.lock"
+        lock.write_text(str(os.getpid()), encoding="utf-8")
+        proc = subprocess.Popen(
+            [sys.executable, str(_fixture.SCRIPTS / "factory.py"),
+             "wave", "claim", spec, "--task", "T001"],
+            cwd=str(fx.root), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            text=True)
+        time.sleep(2)
+        self.assertIsNone(proc.poll(), "claim ran while the lock was held")
+        lock.unlink()
+        _out, err = proc.communicate(timeout=30)
+        self.assertEqual(proc.returncode, 0, err)
+
+        dead = subprocess.run([sys.executable, "-c",
+                               "import os; print(os.getpid())"],
+                              capture_output=True, text=True, check=True)
+        lock.write_text(dead.stdout.strip(), encoding="utf-8")
+        res = _fixture.run(
+            ["wave", "done", spec, "--task", "T001", "--digest",
+             str(_fixture.digest_file(_fixture.BUILDER_T1))],
+            fx.root,
+        )
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertFalse(lock.exists())
+
+    def test_records_edited_outside_the_engine_stop_the_line(self) -> None:
+        fx, spec = self._locked()
+        ledger = fx.spec_dir / "runs" / "ledger.jsonl"
+        saved = ledger.read_bytes()
+        ledger.unlink()
+        res = _fixture.run(["ledger", "verify", spec], fx.root)
+        self.assertEqual(res.returncode, 1, res.stdout)
+        self.assertIn("contract.lock.json", res.stdout)
+        ledger.write_bytes(saved)
+
+        res = _fixture.run(
+            ["review", "record", spec, "--attempt", "1", "--reviewer", "code",
+             "--digest", str(_fixture.digest_file(_fixture.REVIEW_BLOCK))],
+            fx.root,
+        )
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        review_path = fx.spec_dir / "runs" / "review.json"
+        edited = review_path.read_text(encoding="utf-8").replace(
+            '"status": "open"', '"status": "rejected"')
+        review_path.write_text(edited, encoding="utf-8")
+
+        res = _fixture.run(["state", spec], fx.root)
+        self.assertEqual(res.returncode, 1, res.stdout)
+        res = _fixture.run(
+            ["review", "record", spec, "--attempt", "1", "--reviewer", "code",
+             "--digest", str(_fixture.digest_file(_fixture.REVIEW_CLEAN))],
+            fx.root,
+        )
+        self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
+        self.assertEqual(review_path.read_text(encoding="utf-8"), edited)
+
+    def test_review_diff_fails_when_git_fails(self) -> None:
+        fx, spec = self._locked()
+        (fx.root / ".git" / "index").write_bytes(b"not an index")
+        res = _fixture.run(["review", "diff", spec], fx.root)
+        self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
+        self.assertIn("git diff failed", res.stderr)
+
+    def test_marker_writes_keep_crlf_line_endings(self) -> None:
+        fx = self._make_repo()
+        spec = str(fx.spec_dir)
+        tasks_path = fx.spec_dir / "tasks.md"
+        tasks_path.write_bytes(
+            tasks_path.read_bytes().replace(b"\n", b"\r\n"))
+        _approve_spec(fx.spec_dir)
+        self.assertEqual(_fixture.run(["lock", spec], fx.root).returncode, 0)
+        res = _fixture.run(["wave", "claim", spec, "--task", "T001"], fx.root)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+
+        raw = tasks_path.read_bytes()
+        self.assertIn(b"(in-progress)", raw)
+        self.assertEqual(raw.count(b"\n"), raw.count(b"\r\n"))
 
     def test_review_diff_outside_git_skips(self) -> None:
         fx = self._make_repo()

@@ -97,6 +97,53 @@ class TestCheck(unittest.TestCase):
         self.assertEqual(res.returncode, 1)
         self.assertIn("**Checks** header is empty", res.stdout)
 
+    def test_contract_variants_that_pass(self) -> None:
+        spec_path = self.fx.spec_dir / "spec.md"
+        tasks_path = self.fx.spec_dir / "tasks.md"
+        spec_text = spec_path.read_text(encoding="utf-8")
+        tasks_text = tasks_path.read_text(encoding="utf-8")
+        cases = {
+            "surfaces none": (spec_path, spec_text.replace(
+                "**Surfaces**: api", "**Surfaces**: none", 1)),
+            "surfaces spaced": (spec_path, spec_text.replace(
+                "**Surfaces**: api", "**Surfaces**: api ui", 1)),
+            "commented task": (tasks_path, tasks_text
+                               + "\n<!--\n- T003 old idea\n-->\n"),
+        }
+        for name, (path, text) in cases.items():
+            with self.subTest(name):
+                spec_path.write_text(spec_text, encoding="utf-8")
+                tasks_path.write_text(tasks_text, encoding="utf-8")
+                path.write_text(text, encoding="utf-8")
+                res = self._run_check("--contract-only")
+                self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+
+    def test_duplicate_test_case_id_fails(self) -> None:
+        tests_path = self.fx.spec_dir / "tests.md"
+        tests_path.write_text(
+            tests_path.read_text(encoding="utf-8")
+            + "\n### TC-001 \u2014 Again\n- **Proves**: FR-001\n"
+            "- **Given** a **When** b **Then** c\n- **Proof**: `true`\n",
+            encoding="utf-8",
+        )
+        res = self._run_check("--contract-only")
+        self.assertEqual(res.returncode, 1)
+        self.assertIn("TC-001 is defined twice", res.stdout)
+
+    def test_lock_that_is_not_an_object_is_reported(self) -> None:
+        spec_path = self.fx.spec_dir / "spec.md"
+        spec_path.write_text(
+            spec_path.read_text(encoding="utf-8").replace(
+                "**Status**: draft", "**Status**: approved", 1),
+            encoding="utf-8",
+        )
+        (self.fx.spec_dir / "contract.lock.json").write_text(
+            "[]\n", encoding="utf-8")
+        res = self._run_check("--contract-only")
+        self.assertEqual(res.returncode, 1)
+        self.assertNotIn("Traceback", res.stderr)
+        self.assertIn("contract.lock.json is not a JSON object", res.stdout)
+
     def test_tc_proving_nonexistent_requirement_fails(self) -> None:
         tests_path = self.fx.spec_dir / "tests.md"
         tests_path.write_text(

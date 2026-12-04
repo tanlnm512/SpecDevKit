@@ -282,6 +282,8 @@ class TestDocstate(unittest.TestCase):
         self.assertEqual(
             docstate.checks_command("`make test`"), ("make test", None))
         self.assertEqual(docstate.checks_command(None), (None, None))
+        self.assertEqual(docstate.checks_command("`nonexistent-runner -q`"),
+                         ("nonexistent-runner -q", None))
 
 
 if __name__ == "__main__":

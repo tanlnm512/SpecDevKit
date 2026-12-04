@@ -7,7 +7,7 @@ set -euo pipefail
 
 is_skill_root() { [ -f "$1/SKILL.md" ]; }
 
-own="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+own="$(CDPATH= cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 if is_skill_root "$own"; then
   echo "$own"
   exit 0
@@ -16,7 +16,7 @@ fi
 if [ -n "${CLAUDE_PLUGIN_ROOT:-}" ]; then
   for candidate in "$CLAUDE_PLUGIN_ROOT" "$CLAUDE_PLUGIN_ROOT/skills/spec-factory"; do
     if is_skill_root "$candidate"; then
-      cd "$candidate" && pwd
+      CDPATH= cd "$candidate" && pwd
       exit 0
     fi
   done
@@ -26,7 +26,7 @@ for root in .omp .claude .zcode .agents .kilo \
             "$HOME/.omp/agent" "$HOME/.claude" "$HOME/.zcode" "$HOME/.agents" "$HOME/.config/kilo" \
             .agents/plugins/spec-dev-kit "$HOME/.gemini/config/plugins/spec-dev-kit"; do
   if is_skill_root "$root/skills/spec-factory"; then
-    cd "$root/skills/spec-factory" && pwd
+    CDPATH= cd "$root/skills/spec-factory" && pwd
     exit 0
   fi
 done

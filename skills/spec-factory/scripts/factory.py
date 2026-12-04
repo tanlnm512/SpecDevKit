@@ -45,6 +45,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -56,6 +57,14 @@ import docstate  # noqa: E402
 import review_select  # noqa: E402
 
 
+class FactoryError(Exception):
+    """A refusal main() prints to stderr and exits with."""
+
+    def __init__(self, message: str, code: int = 1):
+        super().__init__(message)
+        self.code = code
+
+
 # --- atomic IO & ledger -------------------------------------------------
 
 def _utc_now() -> str:
@@ -63,11 +72,11 @@ def _utc_now() -> str:
         "%Y-%m-%dT%H:%M:%SZ")
 
 
-def _atomic_write(path: Path, text: str) -> None:
+def _atomic_write(path: Path, text: str, newline: str | None = None) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".tmp-")
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        with os.fdopen(fd, "w", encoding="utf-8", newline=newline) as fh:
             fh.write(text)
         os.replace(tmp, path)
     except Exception:
@@ -76,6 +85,48 @@ def _atomic_write(path: Path, text: str) -> None:
         except OSError:
             pass
         raise
+
+
+def _pid_alive(pid: int) -> bool:
+    # Signal 0 probes a pid on POSIX only; elsewhere os.kill terminates.
+    if os.name != "posix":
+        return True
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except OSError:
+        return True
+    return True
+
+
+def _acquire_write_lock(specdir: Path) -> Path:
+    """One writing verb per spec at a time: every write reads, then
+    rewrites, the ledger and the records."""
+    lock = specdir / "runs" / contract.WRITE_LOCK_NAME
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    deadline = time.monotonic() + contract.WRITE_LOCK_WAIT_S
+    while True:
+        try:
+            fd = os.open(str(lock), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        except FileExistsError:
+            try:
+                holder = int(lock.read_text(encoding="utf-8").strip())
+            except (OSError, ValueError):
+                holder = None
+            if holder is not None and not _pid_alive(holder):
+                lock.unlink(missing_ok=True)
+                continue
+            if time.monotonic() >= deadline:
+                raise FactoryError(
+                    f"refused: another factory.py write holds "
+                    f"runs/{contract.WRITE_LOCK_NAME} (pid {holder}) — "
+                    "delete it only if no factory.py run is active")
+            time.sleep(0.2)
+            continue
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(str(os.getpid()))
+        return lock
 
 
 def _verify_ledger_or_stop(specdir: Path) -> bool:
@@ -89,7 +140,13 @@ def _verify_ledger_or_stop(specdir: Path) -> bool:
     return False
 
 
-def _append_ledger(specdir: Path, kind: str, data: dict) -> None:
+def _append_ledger(specdir: Path, kind: str, data: dict,
+                   records: tuple[str, ...] = ()) -> None:
+    """Append one chained row; `records` names the RECORD_FILES this
+    write changed, whose sha256 the row then vouches for."""
+    if records:
+        data = {**data, "records": {
+            name: docstate.file_sha(specdir / name) for name in records}}
     path = specdir / "runs" / "ledger.jsonl"
     ledger = docstate.read_ledger(specdir)
     prev = ledger["rows"][-1]["sha"] if ledger["rows"] else "genesis"
@@ -175,7 +232,8 @@ def _rewrite_holder_lines(tasks: dict, updates: dict[int, str]) -> None:
     for idx, new_line in updates.items():
         lines[idx] = new_line
     out = "\n".join(lines) + ("\n" if trailing_nl else "")
-    _atomic_write(tasks["path"], out)
+    crlf = b"\r\n" in Path(tasks["path"]).read_bytes()
+    _atomic_write(tasks["path"], out, newline="\r\n" if crlf else None)
 
 
 # --- wave planning ------------------------------------------------------
@@ -257,11 +315,12 @@ def _review_data_raw(specdir: Path) -> dict:
         return {"attempts": []}
     try:
         data = json.loads(path.read_text(encoding="utf-8", errors="replace"))
-        if isinstance(data, dict) and isinstance(data.get("attempts"), list):
-            return data
     except ValueError:
-        pass
-    return {"attempts": []}
+        data = None
+    if isinstance(data, dict) and isinstance(data.get("attempts"), list):
+        return data
+    raise FactoryError("runs/review.json is unreadable — restore it from "
+                       "the ledger's last review record before going on")
 
 
 def _open_blocks_in(attempt_obj: dict) -> list[dict]:
@@ -363,27 +422,27 @@ def _git_changed_and_diff(specdir: Path, base_override: str | None
     if spec_rel:
         pathspecs.append(f":(exclude){spec_rel}")
 
-    diff_res = subprocess.run(
-        ["git", "-C", str(repo), "diff", base, *pathspecs],
-        capture_output=True, text=True)
-    names_res = subprocess.run(
-        ["git", "-C", str(repo), "diff", "--name-only", base, *pathspecs],
-        capture_output=True, text=True)
-    untracked_res = subprocess.run(
-        ["git", "-C", str(repo), "ls-files", "--others",
-         "--exclude-standard"],
-        capture_output=True, text=True)
+    def git(*argv: str) -> str:
+        res = subprocess.run(
+            ["git", "-C", str(repo), "-c", "core.quotePath=false", *argv],
+            capture_output=True, text=True)
+        if res.returncode != 0:
+            raise FactoryError(f"git {argv[0]} failed (exit "
+                               f"{res.returncode}): {res.stderr.strip()}")
+        return res.stdout
 
-    tracked_paths = [p.strip() for p in names_res.stdout.splitlines()
-                     if p.strip()
-                     and not _is_factory_bookkeeping(p.strip(), spec_rel)]
-    untracked_paths = [p.strip() for p in untracked_res.stdout.splitlines()
-                       if p.strip()
-                       and not _is_factory_bookkeeping(p.strip(), spec_rel)]
+    patch = git("diff", base, *pathspecs)
+    names = git("diff", "--name-only", "-z", base, *pathspecs)
+    untracked = git("ls-files", "-z", "--others", "--exclude-standard")
+
+    tracked_paths = [p for p in names.split("\0")
+                     if p and not _is_factory_bookkeeping(p, spec_rel)]
+    untracked_paths = [p for p in untracked.split("\0")
+                       if p and not _is_factory_bookkeeping(p, spec_rel)]
 
     patch_parts = []
-    if diff_res.stdout:
-        patch_parts.append(diff_res.stdout.rstrip("\n") + "\n")
+    if patch:
+        patch_parts.append(patch.rstrip("\n") + "\n")
     for rel in sorted(untracked_paths):
         full = repo / rel
         if not full.is_file():
@@ -565,6 +624,8 @@ def compute_stations(specdir: Path) -> dict[str, dict[str, str]]:
 
     # 5. validate
     val = docstate.read_validate(specdir)
+    if val.get("parse_error"):
+        raise FactoryError(f"runs/{val['parse_error']}")
     latest_gates = _latest_gate_run(specdir)
     if tasks.get("exists") and tasks.get("delivered"):
         out["validate"] = {
@@ -867,7 +928,7 @@ def cmd_review_record(args) -> int:
         "reviewer": args.reviewer,
         "counts": counts,
         "digest_sha": _sha_text(text),
-    })
+    }, records=("runs/review.json",))
     print(f"recorded {args.reviewer} attempt {args.attempt}: "
           f"BLOCK {counts['BLOCK']} WARN {counts['WARN']} "
           f"NIT {counts['NIT']}")
@@ -958,7 +1019,7 @@ def cmd_review_rework(args) -> int:
         "attempt": args.attempt,
         "tasks": ordered,
         "override": bool(args.override),
-    })
+    }, records=("runs/review.json", "runs/validate.json"))
     print(f"opened fix round {args.attempt}/{contract.MAX_ATTEMPTS} on: "
           + ", ".join(ordered))
     return 0
@@ -1003,9 +1064,26 @@ def cmd_review_resolve(args) -> int:
         "finding": args.finding,
         "status": args.status,
         "why": args.why.strip(),
-    })
+    }, records=("runs/review.json",))
     print(f"resolved {args.finding}: {args.status}")
     return 0
+
+
+def _run_gate_command(cmd: str, cwd: Path) -> int | None:
+    """The command's exit code, or None when it outran the timeout."""
+    try:
+        return subprocess.run(cmd, shell=True, cwd=str(cwd),
+                              capture_output=True, text=True,
+                              timeout=contract.GATE_COMMAND_TIMEOUT_S
+                              ).returncode
+    except subprocess.TimeoutExpired:
+        return None
+
+
+def _exit_words(rc: int | None) -> str:
+    if rc is None:
+        return f"timed out after {contract.GATE_COMMAND_TIMEOUT_S}s"
+    return f"exited {rc}"
 
 
 def cmd_gate_run(args) -> int:
@@ -1055,12 +1133,11 @@ def cmd_gate_run(args) -> int:
     elif skip_why is not None:
         add_row("checks", "SKIPPED", f"none \u2014 {skip_why}")
     else:
-        res = subprocess.run(cmd, shell=True, cwd=str(cwd),
-                             capture_output=True, text=True)
-        if res.returncode == 0:
+        rc = _run_gate_command(cmd, cwd)
+        if rc == 0:
             add_row("checks", "PASS", cmd)
         else:
-            add_row("checks", "FAIL", f"`{cmd}` exited {res.returncode}")
+            add_row("checks", "FAIL", f"`{cmd}` {_exit_words(rc)}")
 
     # 4. proofs
     tests = docstate.read_tests(specdir)
@@ -1078,12 +1155,11 @@ def cmd_gate_run(args) -> int:
             if not tc["proof"]:
                 failed_tcs.append(f"{tc['id']} (no Proof)")
                 continue
-            res = subprocess.run(tc["proof"], shell=True, cwd=str(cwd),
-                                 capture_output=True, text=True)
-            if res.returncode == 0:
+            rc = _run_gate_command(tc["proof"], cwd)
+            if rc == 0:
                 passed += 1
             else:
-                failed_tcs.append(f"{tc['id']} (exit {res.returncode})")
+                failed_tcs.append(f"{tc['id']} ({_exit_words(rc)})")
         if failed_tcs:
             add_row("proofs", "FAIL", ", ".join(failed_tcs))
         elif manual_tcs:
@@ -1175,7 +1251,7 @@ def cmd_validate_record(args) -> int:
         "verdict": fields["verdict"],
         "reasons": fields["reasons"],
         "digest_sha": _sha_text(text),
-    })
+    }, records=("runs/validate.json",))
     print(f"recorded validator verdict: {fields['verdict']}")
     return 0
 
@@ -1210,7 +1286,8 @@ def cmd_lock(args) -> int:
     }
     _atomic_write(specdir / "contract.lock.json",
                   json.dumps(payload, indent=2) + "\n")
-    _append_ledger(specdir, "lock", {"fingerprint": fp, "base": base})
+    _append_ledger(specdir, "lock", {"fingerprint": fp, "base": base},
+                   records=("contract.lock.json",))
     print(f"locked {specdir.name}: {fp[:16]}")
     return 0
 
@@ -1514,10 +1591,32 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+_WRITING_VERBS = {
+    cmd_wave_claim, cmd_wave_done, cmd_wave_reopen, cmd_review_diff,
+    cmd_review_record, cmd_review_rework, cmd_review_resolve, cmd_gate_run,
+    cmd_gate_rule, cmd_validate_record, cmd_lock,
+}
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
-    return args.func(args)
+    specdir = docstate.find_spec(getattr(args, "spec", "") or "")
+    if specdir is None or args.func is cmd_ledger_verify:
+        return args.func(args)
+    lock = None
+    try:
+        if args.func in _WRITING_VERBS:
+            lock = _acquire_write_lock(specdir)
+        if not _verify_ledger_or_stop(specdir):
+            return 1
+        return args.func(args)
+    except FactoryError as exc:
+        print(str(exc), file=sys.stderr)
+        return exc.code
+    finally:
+        if lock is not None:
+            lock.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":

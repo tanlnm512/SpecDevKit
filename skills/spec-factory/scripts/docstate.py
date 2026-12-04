@@ -199,9 +199,11 @@ def read_spec(specdir: Path) -> dict:
     surfaces = None
     m = SURFACES_LINE.search(text)
     if m:
-        surfaces = [s.strip().strip("`").strip()
-                    for s in m.group(1).split(",")]
+        surfaces = [s.strip("`")
+                    for s in re.split(r"[,\s]+", m.group(1).strip())]
         surfaces = [s for s in surfaces if s]
+        if surfaces == ["none"]:
+            surfaces = []
     delivered = DELIVERED_LINE.search(text)
     tasks = _section(text, TASKS_HEADING)
     tests = _section(text, TESTS_HEADING)
@@ -234,7 +236,7 @@ def checks_command(checks: str | None) -> tuple[str | None, str | None]:
     value = checks.strip().strip("`").strip()
     if not value:
         return None, None
-    if value.lower().startswith("none"):
+    if re.match(r"none(?:$|[\s\u2014-])", value, re.IGNORECASE):
         why = value[4:].strip().lstrip("\u2014-").strip()
         return None, why or "none"
     return value, None
@@ -464,8 +466,10 @@ def read_contract(specdir: Path) -> dict:
             raw = json.loads(lock_path.read_text(encoding="utf-8",
                                                  errors="replace"))
         except ValueError:
+            raw = None
+        if not isinstance(raw, dict):
             lock = {"exists": True,
-                    "parse_error": "contract.lock.json is not valid JSON"}
+                    "parse_error": "contract.lock.json is not a JSON object"}
         else:
             lock = {"exists": True,
                     "fingerprint": raw.get("fingerprint"),
@@ -478,6 +482,30 @@ def read_contract(specdir: Path) -> dict:
 # --- the records under runs/ ---------------------------------------------
 
 LEDGER_KEYS = {"ts", "kind", "spec", "data", "prev", "sha"}
+# The records a ledger row vouches for, by path under the spec dir: a
+# row's data.records maps each one it wrote to its sha256 (None when it
+# removed the file), so an edit outside the engine breaks the ledger.
+RECORD_FILES = ("contract.lock.json", "runs/review.json",
+                "runs/validate.json")
+
+
+def file_sha(path: Path) -> str | None:
+    try:
+        return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+    except OSError:
+        return None
+
+
+def _record_problem(specdir: Path, rows: list[dict]) -> str | None:
+    expected: dict[str, str | None] = {}
+    for row in rows:
+        records = row["data"].get("records")
+        if isinstance(records, dict):
+            expected.update(records)
+    for name in RECORD_FILES:
+        if file_sha(Path(specdir) / name) != expected.get(name):
+            return f"{name} does not match its last ledger record"
+    return None
 
 
 def read_ledger(specdir: Path) -> dict:
@@ -487,7 +515,9 @@ def read_ledger(specdir: Path) -> dict:
     also when no ledger exists yet."""
     path = Path(specdir) / "runs" / "ledger.jsonl"
     if not path.is_file():
-        return {"exists": False, "rows": [], "valid": True, "problem": None}
+        problem = _record_problem(specdir, [])
+        return {"exists": False, "rows": [], "valid": problem is None,
+                "problem": problem}
     parsed: list[tuple[int, dict]] = []
     problem = None
     for n, line in enumerate(path.read_text(
@@ -517,6 +547,9 @@ def read_ledger(specdir: Path) -> dict:
             problem = problem or f"row {n}: sha does not match its content"
             break
         prev = row["sha"]
+    if valid:
+        problem = _record_problem(specdir, [row for _, row in parsed])
+        valid = problem is None
     return {"exists": True, "rows": [row for _, row in parsed],
             "valid": valid, "problem": problem}
 

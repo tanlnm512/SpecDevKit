@@ -44,6 +44,16 @@ class ContractTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertEqual(proc.stdout, rendered + "\n")
 
+    def test_skill_dir_prints_one_line_under_cdpath(self):
+        proc = subprocess.run(
+            ["bash", "scripts/skill-dir.sh"], cwd=str(SKILL),
+            env={"PATH": "/usr/bin:/bin", "HOME": str(SKILL),
+                 "CDPATH": str(SKILL)},
+            capture_output=True, text=True, timeout=60,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(proc.stdout, f"{SKILL}\n")
+
     def test_skill_md_station_table_matches_engine(self):
         text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
         start = text.find(BEGIN_SENTINEL)

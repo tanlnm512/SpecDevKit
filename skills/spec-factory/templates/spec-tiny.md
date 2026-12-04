@@ -12,7 +12,7 @@
      Tier:     tiny  (one-file contract: no tech.md, tasks.md, or tests.md;
                       this file is the status holder)
      Risk:     low | medium | high  (absent reads medium; high runs all 4 reviewers)
-     Surfaces: optional — comma-separated subset of:
+     Surfaces: optional — `none`, or a comma- or space-separated subset of:
                ui, cli, api, auth, data, deps, secrets, crypto
                (omit the line when no surface applies)
      Checks:   backticked repo verification command run from repo root,

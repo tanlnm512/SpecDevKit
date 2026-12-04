@@ -50,7 +50,8 @@ spec.md opens with a `# ` title and these bold-key lines:
     **Tier**: full           tiny | full
     **Risk**: medium         low | medium | high   (absent reads medium)
     **Surfaces**: ui, api    optional — a subset of ui cli api auth data
-                             deps secrets crypto
+                             deps secrets crypto, split by commas or
+                             spaces; `none` names no surface
     **Checks**: `make test`  the repo's own check command, or
                              `none — <why>`
 
@@ -84,7 +85,8 @@ engine never parses a task or a test case from it.
     - **Proof**: `<command>`      or `MANUAL — <why>`
 
 The Given/When/Then is business language — no file paths, no symbols.
-Every TC has exactly one owning task (its `Proves:` line); the
+Every TC id is defined once and has exactly one owning task (its
+`Proves:` line); the
 `Proof:` command is what the gate runs.
 
 ### The fingerprint
@@ -253,8 +255,8 @@ deviation. Its verdict is recorded with `validate record`.
 |---|---|---|---|
 | `contract` | `check.py <spec>` exits 0 | otherwise | never |
 | `lock` | the fingerprint equals the lock | drift | never |
-| `checks` | the `**Checks**:` command exits 0 from the repo root | otherwise | `none — <why>` recorded in the contract |
-| `proofs` | every TC's `Proof:` command exits 0 | any exits non-zero | a `MANUAL` TC |
+| `checks` | the `**Checks**:` command exits 0 from the repo root | otherwise, or it runs past `GATE_COMMAND_TIMEOUT_S` (1800 s) | `none — <why>` recorded in the contract |
+| `proofs` | every TC's `Proof:` command exits 0 | any exits non-zero or runs past the timeout | a `MANUAL` TC |
 
 The gates are green when no row is FAIL and no row is SKIPPED. A
 SKIPPED row becomes RULED when the user rules it —
@@ -425,10 +427,21 @@ One JSON object per line in `runs/ledger.jsonl`:
 `{"ts", "kind", "spec", "data", "prev", "sha"}` — kinds `wave`,
 `review`, `gate`, `validate`, `lock`. `prev` is the previous row's
 `sha` (`genesis` for the first); `sha` is the sha256 of the row's
-canonical JSON without its `sha` key. The chain is verified before
-every write: while `ledger verify` fails, every writing verb exits 1
-and writes nothing — a broken chain stops the line. A reader skips a
-malformed row and never raises on one.
+canonical JSON without its `sha` key. A row that writes or removes
+one of the records — `contract.lock.json`, `runs/review.json`,
+`runs/validate.json` — carries `records`, each one's sha256 (null when
+removed); `ledger verify` also fails when a record differs from its
+last ledger entry, or exists with none. The ledger is verified before
+every verb: while `ledger verify` fails, every verb but `ledger
+verify` exits 1 and writes nothing — a broken chain stops the line.
+An unreadable `runs/review.json` or `runs/validate.json` stops it the
+same way. A reader skips a malformed row and never raises on one.
+
+Writing verbs take `runs/.write.lock` (the holder's pid) for their
+whole run, so they never interleave; a verb waits up to
+`WRITE_LOCK_WAIT_S` (120 s) and then exits 1. A lock whose pid is no
+longer alive is cleared. A git command that fails during `review diff`
+or `review plan` exits 1; it never yields an empty diff.
 
 ### Records the session keeps
 
