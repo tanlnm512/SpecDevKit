@@ -100,7 +100,8 @@ assigned once, and citations are verbatim.
 1. The literal first line: `tools: <the tools you actually hold>`.
 2. The digest line, verbatim grammar:
    `digest: TCs <n> · requirement coverage <n>/<total> · untestable <text or none>`
-   — coverage counts the contract's FRs plus applicable NFRs.
+   — coverage counts the contract's FRs plus applicable NFRs;
+   `untestable` is the line's last key and may hold no ` · `.
 
 ## Guardrails
 

@@ -71,9 +71,9 @@ these eight tokens (`contracts/run.md` § Headers):
 
 `ui`, `cli`, `api`, `auth`, `data`, `deps`, `secrets`, `crypto`
 
-Omit the `**Surfaces**:` line entirely if none apply — never write
-off-vocabulary words like `backend` or `none` (an off-vocabulary token
-fails `scripts/check.py`).
+Omit the `**Surfaces**:` line entirely if none apply, or write `none`,
+which names no surface — never an off-vocabulary word like `backend`
+(an off-vocabulary token fails `scripts/check.py`).
 
 Surfaces drive automatic reviewer selection alongside diff path patterns:
 

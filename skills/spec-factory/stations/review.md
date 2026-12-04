@@ -67,17 +67,23 @@ signature or exhausted attempt cap. `contracts/run.md` arbitrates.
    - `rework` (exit 1 — open `BLOCK` and `N < 3`): before acting,
      `state` reads `review: READY — <n> open BLOCK(s) in round <N> — run
      review rework --attempt <N>`. Run `scripts/factory.py review rework
-     <spec> --attempt N`: it writes `(fix n/3)` (n = the attempt) on
-     every unstruck task whose `Touches:` path set covers an open `BLOCK`
-     path (on every unstruck task when none covers it), marks the round
-     `rework: true` in `runs/review.json`, and voids any recorded
+     <spec> --attempt N`: it writes `(fix n/3)` on every unstruck task
+     whose `Touches:` path set covers an open `BLOCK` path (on every
+     unstruck task when none covers it). n is the attempt unless a
+     target already carries that round — the one a validator `REWORK`
+     opened as attempt N before N was recorded — in which case it is
+     the next number no target carries; the verb prints the number it
+     opened, and refuses (exit 4, nothing written) when no unstruck task
+     remains or the round is already open on a target. It marks the
+     round `rework: true` in `runs/review.json` and voids any recorded
      validator verdict — `build` is READY again. Run
      `scripts/factory.py next <spec>` — the line routes back to
-     `build — READY` with the open findings passed verbatim in the next
-     builder payloads. Once each fix lands (`wave done --task T###
-     --digest <file> --round N`), the reason reads `round N sent back
-     and built — ready for review attempt N+1`, and the next pass
-     re-runs every selected reviewer as attempt N+1.
+     `build — READY` with the open findings and the accumulated
+     `notes/T###.md` evidence passed verbatim in the next builder
+     payloads. Once each fix lands (`wave done --task T###
+     --digest <file> --round n`, the open marker's number), the reason
+     reads `round N sent back and built — ready for review attempt N+1`,
+     and the next pass re-runs every selected reviewer as attempt N+1.
    - `stuck` (exit 1 — a `BLOCK` signature
      `sha256(path + ":" + rule)[:16]` from attempt N was also open in
      attempt N−1): **stop for the human** (`AWAITING HUMAN (review stuck)`).

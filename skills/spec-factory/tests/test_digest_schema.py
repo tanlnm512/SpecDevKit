@@ -9,6 +9,7 @@ from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPTS))
+import contract  # noqa: E402
 import digest_schema  # noqa: E402
 
 VALIDATOR = SCRIPTS / "digest_schema.py"
@@ -154,6 +155,15 @@ def run_cli(*args, text: str | None = None):
 
 
 class DigestSchemaTests(unittest.TestCase):
+    def test_role_tables_and_verdict_kind_are_the_contract(self):
+        self.assertEqual(tuple(digest_schema.GRAMMARS), contract.DIGEST_ROLES)
+        self.assertEqual(
+            tuple(digest_schema.REQUIRED_TOOLS), contract.DIGEST_ROLES
+        )
+        self.assertEqual(
+            digest_schema.VERDICT.expect, "APPROVE | ESCALATE_HUMAN | REWORK"
+        )
+
     def test_all_six_roles_valid_and_malformed_by_kind(self):
         for role, variant, valid, *malformed in ROLE_GRAMMARS:
             with self.subTest(role=role, variant=variant):

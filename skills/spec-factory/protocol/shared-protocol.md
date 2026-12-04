@@ -67,9 +67,12 @@ Every digest is validated through `scripts/digest_schema.py validate
 <role> [variant] [file] [--require-tools]` before anything is read
 from it (exit 0 valid · 1 malformed · 2 usage · 3 tools short). Every
 key in your brief's grammar must be present, in order, with no unknown
-keys and the exact value shape specified. A malformed digest is never
-parsed by half — it is a fix-and-run-again refusal that returns to the
-same role without opening a fix round or changing task state.
+keys and the exact value shape specified. The line's last key takes
+the rest of the line, so its value may hold no ` · ` at all — a
+separator there reads as a missing key and the digest is malformed
+(exit 1). A malformed digest is never parsed by half — it is a
+fix-and-run-again refusal that returns to the same role without
+opening a fix round or changing task state.
 
 ## Universal rules
 

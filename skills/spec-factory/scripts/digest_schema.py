@@ -66,7 +66,7 @@ ANSWERED = _kind("`<n> answered / <n> open`",
                  r"\d+\s+answered\s*/\s*\d+\s+open")
 RATIO = _kind("`<n>/<total>`", r"\d+\s*/\s*\d+")
 GATES = _kind("`<n>/<n> green`", r"\d+\s*/\s*\d+\s+green")
-VERDICT = _enum("APPROVE", "ESCALATE_HUMAN", "REWORK")
+VERDICT = _enum(*contract.VALIDATE_VERDICTS)
 TIER = _enum("tiny", "full")
 RISK = _enum("low", "medium", "high")
 _surface_words = "|".join(re.escape(s) for s in contract.SURFACES)
@@ -122,6 +122,13 @@ REQUIRED_TOOLS = {
     "reviewer": (("Read",),),
     "validator": (("Read",),),
 }
+
+# The roles are the contract's (run.md § Digests): one it names
+# without a grammar or a tool requirement — or a table for a role it
+# does not name — stops the module here.
+if tuple(GRAMMARS) != contract.DIGEST_ROLES \
+        or tuple(REQUIRED_TOOLS) != contract.DIGEST_ROLES:
+    raise RuntimeError("digest tables do not match contract.DIGEST_ROLES")
 
 # A required tool is met by any name a kit def dialect maps it to — a
 # builder spawned on Droid reports Execute and Create, and is not short

@@ -110,7 +110,8 @@ they recorded.
    — gates counts green rows over all rows; blocks counts unresolved
    BLOCK findings; deviations counts the builder deviations you were
    handed (adjudicated or not); reasons is one compact text naming
-   each driver.
+   each driver — it is the line's last key and may hold no ` · `;
+   separate drivers with a comma or a semicolon.
 3. Below the digest: one short section per reason — the quoted lines
    that decide it (contract clause, diff hunk, ruling text, gate row).
    A verdict a reader cannot re-derive is not a verdict.

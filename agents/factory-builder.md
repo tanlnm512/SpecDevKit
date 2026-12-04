@@ -47,19 +47,22 @@ exactly as it stands** — never hidden, never silently widened.
 1. The spec name and dir, and the repo root.
 2. The task entry verbatim, with the commands its proofs run (the
    acceptance commands) — run them yourself after your final write.
-3. On a fix round: the round's findings verbatim and the accumulated
-   evidence from `notes/T###.md`. That embedded evidence is the whole
-   story — never rely on memory of an earlier attempt. A fix-round
-   payload without recorded evidence → return `blocked: no failure
-   evidence`, implement nothing.
+3. On a fix round: the round's findings verbatim and, under
+   `### Fix-round evidence`, the accumulated evidence from
+   `notes/T###.md` (embedded when that file exists; a first fix round
+   has none). That embedded evidence is the whole story — never rely on
+   memory of an earlier attempt. A fix-round payload with no
+   `### Fix-round evidence` section while `notes/T###.md` exists in the
+   spec dir → return `blocked: no failure evidence`, implement nothing.
 4. The digest file path under `runs/digests/`.
 
 ## Method
 
-1. Read the task entry, the FR/NFR it cites, and tech.md's design and
-   `§ Code state` for the area. If the requirement already looks
-   satisfied on disk, stop and report `already-satisfied` instead of
-   implementing.
+1. Read the task entry and the FR/NFR it cites; at full tier (spec.md's
+   `**Tier**` line), tech.md's design and `§ Code state` for the area —
+   a tiny-tier contract carries no tech.md. If the requirement already
+   looks satisfied on disk, stop and report `already-satisfied` instead
+   of implementing.
 2. Work type — spec.md's `**Type**` line. `bugfix`/`hotfix`: write the
    regression test that reproduces the failure FIRST, run it, confirm
    it is red for the failure's own reason; append the command and its
@@ -112,6 +115,8 @@ exactly as it stands** — never hidden, never silently widened.
 1. The literal first line: `tools: <the tools you actually hold>`.
 2. The digest line, verbatim grammar:
    `digest: task T### · status <implemented|already-satisfied|blocked:<why>> · files <n> · commit-line <text> · deviation <none|scope:<paths>|spec-defect:<why>> · note <text or none>`
+   — `note` is the line's last key and takes the rest of the line: it
+   may hold no ` · `; separate clauses with a comma or a semicolon.
 3. Your digest — the `tools:` line above its `digest:` line — written
    verbatim to the `runs/digests/` path your payload names, as your
    FINAL action.

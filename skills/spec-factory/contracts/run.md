@@ -187,10 +187,16 @@ selected reviewer re-runs every round: a fix can open a new door.
 
 `review rework --attempt N` writes `(fix N/3)` on every unstruck task
 whose path set covers an open BLOCK path; a BLOCK path no task covers
-opens the round on every unstruck task. It marks the round `rework`
-and voids any recorded validator verdict. The builder landing the fix
-reports through `wave done --round N`. `--override` lifts the cap for
-one round and is passed only on the user's explicit yes.
+opens the round on every unstruck task. A round number a target already
+carries — the one a validator `REWORK` opened as attempt N before N was
+recorded — is never reused: the next number no target carries is
+written, so a BLOCK in that round still reaches a builder. With no
+unstruck task to open the round on, or the round already open on a
+target, the verb refuses (exit 4) and writes nothing. It marks the
+round `rework` and voids any recorded validator verdict. The builder
+landing the fix reports through `wave done --round N`, the number of
+the open `(fix N/3)` marker. `--override` lifts the cap for one round
+and is passed only on the user's explicit yes.
 
 At a human stop the user rules:
 
@@ -293,10 +299,10 @@ Agents never commit or push.
 
 ## Roles
 
-Every brief under `agents/` is one role, with the kit's brief grammar
-(`tools/brief_grammar.py`): `model: inherit | sonnet`, optional
-`model-step: step-up` beside `model: inherit`, `effort: low | medium
-| high`, `tools`, `disallowedTools`.
+Every brief under `agents/` is one role, with the kit's brief grammar:
+`model: inherit | sonnet`, optional `model-step: step-up` beside
+`model: inherit`, `effort: low | medium | high`, `tools`,
+`disallowedTools`.
 
 | Brief | model | model-step | effort | tools | Writes |
 |---|---|---|---|---|---|
@@ -341,8 +347,11 @@ Every spawn is fresh and self-contained, in this order:
 4. The inputs: the spec name and dir, the repo root, and the role's
    data — for a write-capable role, the `- Digest file:` path under
    `runs/digests/` its digest goes to; the task entry verbatim with
-   the commands its proofs run; the diff file and the path list; the
-   open findings of the last round verbatim; the gate table.
+   the commands its proofs run, and the task's `notes/T###.md` under
+   `### Fix-round evidence` when that file exists; the diff file and
+   the path list, or the `SKIPPED` notice naming the `Touches:` files
+   when `review diff` skipped; the open findings of the last round
+   verbatim; the gate table.
 
 `scripts/factory.py payload <spec> --role <role> [--task T###]
 [--attempt N]` prints items 1, 3, and 4. `<skill_dir>` is resolved
@@ -362,6 +371,10 @@ in order, no unknown key:
 | builder | `digest: task T### · status <implemented\|already-satisfied\|blocked:<why>> · files <n> · commit-line <text> · deviation <none\|scope:<paths>\|spec-defect:<why>> · note <text or none>` |
 | reviewer | `digest: lens <code\|security\|ux\|ui> · BLOCK <n> · WARN <n> · NIT <n>`, then one line per finding: `F-<lens>-<nn> · <BLOCK\|WARN\|NIT> · <path:line> · <rule> · <what>` — the counts match the lines listed |
 | validator | `digest: verdict <APPROVE\|ESCALATE_HUMAN\|REWORK> · gates <n>/<n> green · blocks <n> · deviations <n> · reasons <text>` |
+
+The line's last key takes the rest of the line, so its value may hold
+no ` · ` at all — a separator there reads as a missing key and the
+digest is malformed (exit 1).
 
 A rule id is its rubric's number (`CODE-01`, `SEC-01`, `UX-01`,
 `UI-01`). Zero findings is the expected answer for a clean diff.
@@ -402,7 +415,7 @@ reviewer, or gate, an off-vocabulary word, or a refused state.
 | `review diff <spec> [--base R]` | `runs/review/diff.patch` and `paths.txt` | 0 |
 | `review record <spec> --attempt N --reviewer R --digest F` | `runs/review.json` + a ledger row | 0 · 1 malformed · 3 tools short |
 | `review verdict <spec>` | `incomplete` · `clean` · `rework` · `stuck` · `exhausted` | 0 clean · 1 otherwise · 3 none recorded |
-| `review rework <spec> --attempt N [--override]` | `(fix N/3)` on the owning tasks, the round marked `rework`, any validator verdict voided | 0 · 4 past the cap |
+| `review rework <spec> --attempt N [--override]` | `(fix N/3)` on the owning tasks, the round marked `rework`, any validator verdict voided | 0 · 4 past the cap, no unstruck task to open the round on, or the round already open on a target (nothing written) |
 | `review resolve <spec> --finding F-<…> --status rejected --why "<text>"` | the finding's status in `runs/review.json` | 0 |
 | `gate run <spec> [--json]` | a `gate` row in the ledger | 0 green · 1 otherwise |
 | `gate rule <spec> --gate <name> --ruling "<text>"` | the ruling, with the skip it covers, as a `gate` row in the ledger | 0 · 4 not a SKIPPED row of the current run |

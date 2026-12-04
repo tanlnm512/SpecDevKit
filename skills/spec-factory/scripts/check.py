@@ -54,7 +54,9 @@ def intent_problems(specdir: Path) -> list[dict]:
     if intent.get("placeholders"):
         problems.append({"section": "intent",
                          "message": "a template placeholder survived in "
-                                    "intent.md"})
+                                    "intent.md: "
+                                    + docstate.placeholder_shown(
+                                        intent["placeholders"][0])})
     if intent.get("open_markers"):
         problems.append({"section": "intent",
                          "message": f"{intent['open_markers']} open NEEDS "
@@ -72,8 +74,10 @@ def _filled(path: Path) -> str | None:
     text = path.read_text(encoding="utf-8", errors="replace")
     if not text.strip():
         return "empty"
-    if docstate.PLACEHOLDER.search(docstate.strip_comments(text)):
-        return "a template placeholder survived"
+    found = docstate.PLACEHOLDER.search(docstate.strip_comments(text))
+    if found:
+        return ("a template placeholder survived: "
+                + docstate.placeholder_shown(found.group(0)))
     return None
 
 
