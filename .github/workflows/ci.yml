@@ -42,6 +42,8 @@ jobs:
         run: skills/spec-ship/tests/run.sh
       - name: Release skill suite
         run: skills/spec-release/tests/run.sh
+      - name: Factory skill suite
+        run: skills/spec-factory/tests/run.sh
       - name: Compile Python sources
         run: python3 -m compileall -q skills tools
       - name: Shell syntax

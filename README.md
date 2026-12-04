@@ -1,14 +1,15 @@
 # SpecDevKit
 
-Spec-driven development as a skill suite: seven installable agent
+Spec-driven development as a skill suite: eight installable agent
 skills that carry a software idea through the whole lifecycle on any
 supported coding agent — from "should we build this?" to a
 pressure-tested spec, a built and proven implementation, a merged PR,
-and a tagged release. You drive with seven slash commands; behind each
+and a tagged release. You drive with eight slash commands; behind each
 one the agent spawns role agents (the five spec archetypes — analyst ·
 architect · tester · developer · auditor — plus panelist and researcher
-for discovery, the seven code-review roles, and integrator and
-release-manager for the outward phases: 16 roles in total) that produce
+for discovery, the seven code-review roles, integrator and
+release-manager for the outward phases, and the nine spec-factory
+roles: 25 roles in total) that produce
 a grounded, execution-ready doc set per
 feature under `specs/<name>/` — ONE file by default (`Tier: tiny`,
 D-037) or the full five-file docset (`spec.md`, `plan.md`, `task.md`
@@ -30,7 +31,7 @@ The single organizing rule: **the doc state under `specs/<name>/` is the
 only state.** Every node's readiness is derived from it; no session log
 or step ledger is consulted.
 
-## The seven skills — one command each
+## The eight skills — one command each
 
 | Phase | Command | What it does |
 |---|---|---|
@@ -41,6 +42,7 @@ or step ledger is consulted.
 | review | `/spec-review` | portable three-stage code review — a diff, a PR, a branch, or the whole repo: the repo's own checks as a mechanical gate, specialist lenses with independent confirmation, synthesis + merge recommendation; any time, no spec required |
 | ship | `/spec-ship <spec>` | integration — push, a PR drafted from the spec's records, CI read, review comments → fix-round evidence, re-pointing the delivery record after a squash-merge; never force-pushes or merges |
 | release | `/spec-release [version]` | release — collects delivered specs since the last tag, proposes the version bump, writes changelog + notes from recorded facts, cuts (commit + tag) and publishes on a second yes, runs the post-release checklist; never deploys |
+| factory | `/spec-factory [discover\|spec\|build\|review\|validate\|status\|next] <name>` | one skill, five doc-state stations (discover → spec → build → review → validate): grills the idea into intent.md, writes a Spec Contract, builds it in file-disjoint builder waves, sends the diff to expertise reviewers (code, security, UX, UI) with up to 3 attempts and a same-signature breaker, then gates and a validator verdict before the human commit gate |
 
 Every outward action (push, PR, tag, publish) waits for your explicit
 yes to the exact plan the skill printed first. Deploy stays with
@@ -145,12 +147,12 @@ families; a `**Type**` header names the work type at either tier.
 
 | Harness | Skills | Agent defs | Entry |
 |---------|--------|-----------|-------|
-| Claude Code | plugin / sync | `~/.claude/agents/` as-is (frontmatter-enforced) | the seven `/spec-*` commands (one per skill); `/spec-build` takes the implement/test/audit/ship verbs; stages inline or via `graph.py --run` |
-| omp | native root / marketplace | `~/.omp/agent/agents/` regenerated (omp dialect) | `/skill:spec-discover`, `/skill:spec-define`, `/skill:spec-design`, `/skill:spec-build`, `/skill:spec-review`, `/skill:spec-ship`, `/skill:spec-release` |
-| zcode | `~/.agents/skills/` (compatibility root; D-047) / plugin | none — fallback spawn carries briefs in the payload | the seven `/spec-*` commands via `~/.agents/commands/`; stages inline or via `graph.py --run` |
+| Claude Code | plugin / sync | `~/.claude/agents/` as-is (frontmatter-enforced) | the eight `/spec-*` commands (one per skill); `/spec-build` takes the implement/test/audit/ship verbs; stages inline or via `graph.py --run` |
+| omp | native root / marketplace | `~/.omp/agent/agents/` regenerated (omp dialect) | `/skill:spec-discover`, `/skill:spec-define`, `/skill:spec-design`, `/skill:spec-build`, `/skill:spec-review`, `/skill:spec-ship`, `/skill:spec-release`, `/skill:spec-factory` |
+| zcode | `~/.agents/skills/` (compatibility root; D-047) / plugin | none — fallback spawn carries briefs in the payload | the eight `/spec-*` commands via `~/.agents/commands/`; stages inline or via `graph.py --run` |
 | opencode | `~/.agents/skills/` (compatibility root it scans) | `~/.config/opencode/agents/` regenerated (permission map) | `skill` tool / `@spec-analyst`-style archetype names |
-| Factory Droid | `~/.agents/skills/` (personal-compatibility root) | `~/.factory/droids/` regenerated (Task subagent_types) | the seven `/spec-*` commands via `~/.factory/commands` (gated) |
-| Kilo | `~/.config/kilo/skills/` (native config-dir scan; D-040) + `~/.agents/skills/` (compatibility root) | `~/.config/kilo/agent/` regenerated (subagent permission map) | the seven `/spec-*` commands via `~/.config/kilo/command/` (gated); stages run inline — no dynamic workflow runtime |
+| Factory Droid | `~/.agents/skills/` (personal-compatibility root) | `~/.factory/droids/` regenerated (Task subagent_types) | the eight `/spec-*` commands via `~/.factory/commands` (gated) |
+| Kilo | `~/.config/kilo/skills/` (native config-dir scan; D-040) + `~/.agents/skills/` (compatibility root) | `~/.config/kilo/agent/` regenerated (subagent permission map) | the eight `/spec-*` commands via `~/.config/kilo/command/` (gated); stages run inline — no dynamic workflow runtime |
 | Antigravity (agy) | this repo as a plugin | committed root `agents/` personas (byte-verbatim) | `agy plugin install` |
 
 ADR-015 records the model: one skill copy at `~/.agents/skills/` feeds
@@ -170,10 +172,10 @@ platform list, `tools/sync.sh` proves the harness list.
 
 - **Runtime**: Python ≥ 3.10, stdlib only — nothing to install — plus
   **bash**: every shell entry point (`tools/*.sh`, the skills'
-  `scripts/*.sh`, all eight `tests/run.sh` suites) is a bash script. git is
+  `scripts/*.sh`, all nine `tests/run.sh` suites) is a bash script. git is
   optional: scope, staleness, and commit behavior degrade to explicit
   `SKIPPED (not a git repo)` notices, never a silent all-clear.
-- **Platforms**: macOS — the platform CI exercises (all seven skill
+- **Platforms**: macOS — the platform CI exercises (all eight skill
   suites plus the tooling suite, compilation, shell syntax,
   generated-artifact drift, representative docset checks). Linux and Windows are planned for a
   future release; until CI covers them they are unsupported.
@@ -239,6 +241,7 @@ default.
 /plugin install spec-review@spec-dev-kit
 /plugin install spec-ship@spec-dev-kit
 /plugin install spec-release@spec-dev-kit
+/plugin install spec-factory@spec-dev-kit
 ```
 
 **omp (Oh My Pi)** reads the same `.claude-plugin/marketplace.json` as
@@ -257,9 +260,9 @@ plugin/marketplace command.
 
 **Antigravity (agy)** installs the repo itself as a plugin — the root
 `plugin.json` marks it, `skills/` carries the skills, and the committed
-root `agents/` provides the 16 generated role personas (the five spec
+root `agents/` provides the 25 generated role personas (the five spec
 archetypes plus panelist, researcher, the seven code-review roles,
-integrator, and release-manager):
+integrator, release-manager, and the nine spec-factory roles):
 
 ```shell
 agy plugin install /path/to/SpecDevKit   # or the git URL
@@ -313,7 +316,7 @@ that copies out:
   copies (D-049); `agents/` and `protocol/` stay, since spawn payloads
   read them by path. Every copy omits `tests/` (dev-only). For skills
   that ship `scripts/skill-dir.sh` (`spec-discover`, `spec-review`,
-  `spec-ship`, `spec-release`), run it from a workspace to print the
+  `spec-ship`, `spec-release`, `spec-factory`), run it from a workspace to print the
   active skill dir — the orchestrator resolves `skill_dir` once per
   session and carries it in every spawn payload.
 - **Agent defs** — a skill's `agents/*.md` (every file a role; shared
@@ -375,13 +378,13 @@ that copies out:
   by any session on any harness through its `--runner` seam; `--dry-run`
   plans a run without executing, `--launch-check` says when automation
   pays.
-- **Antigravity personas** — the repo-root `agents/` dir holds the 16
+- **Antigravity personas** — the repo-root `agents/` dir holds the 25
   committed, regenerate-only generated views of the skills' briefs
   (`agy plugin install` copies the repo wholesale); sync.sh
   regenerates and verifies them every run.
 - **Commands** — a skill's `commands/<name>.md` router (only if it
   ships one) plus any bare names opted into via its own
-  `commands/extra.txt` (ADR-013) — seven commands total, exactly one
+  `commands/extra.txt` (ADR-013) — eight commands total, exactly one
   per skill and named for it (spec-design D-048, D-054; spec-build D-033:
   its implement/test/audit/ship ride `/spec-build` as verbs) →
   `~/.agents/commands/`, `~/.claude/commands/`,
@@ -431,7 +434,7 @@ tag/publish are `/spec-ship` and `/spec-release`, each only on the
 user's yes to a shown preview; deploy stays a human/CI gate. On omp the
 entries are `/skill:spec-discover`, `/skill:spec-define`,
 `/skill:spec-design`, `/skill:spec-build`, `/skill:spec-review`,
-`/skill:spec-ship`, `/skill:spec-release`.
+`/skill:spec-ship`, `/skill:spec-release`, `/skill:spec-factory`.
 
 ### Router verbs
 
@@ -505,7 +508,7 @@ root:
 | `tick.py` | the atomic task tick with its proof note (spec-build) |
 | `migrate.py grow <spec-dir>` | promote a tiny-tier docset to the full five-file contract, ids preserved (spec-build) |
 | `archive.sh <name> [root]` | move a `Status: done` spec to `specs/archive/<date>-<name>/`, repoint INDEX |
-| `skill-dir.sh` | print the active skill directory (spawn-payload `skill_dir`; ships in `spec-discover`, `spec-review`, `spec-ship`, `spec-release`) |
+| `skill-dir.sh` | print the active skill directory (spawn-payload `skill_dir`; ships in `spec-discover`, `spec-review`, `spec-ship`, `spec-release`, `spec-factory`) |
 
 **Non-git honesty**: in a non-git repo, git-derived behavior degrades
 loudly — explicit `SKIPPED (not a git repo)` notices from audit.py's
@@ -577,7 +580,7 @@ walking `skills/*/`, never by a hardcoded name:
 ```
 .claude-plugin/marketplace.json  # plugin-marketplace catalog, one entry per skill (tools/plugin-manifest.py)
 plugin.json                     # Antigravity plugin marker — `agy plugin install <repo>` consumes the repo root
-agents/                         # agy personas: 16 generated views (committed, regenerate-only)
+agents/                         # agy personas: 25 generated views (committed, regenerate-only)
 LICENSE
 skills/
 ├── spec-define/            # phase 1 — pre-spec intake: analyst + grill → validated intent.md
@@ -590,7 +593,7 @@ skills/
 │   ├── commands/           # the /spec-design router
 │   ├── agents/*.md         # archetype briefs = harness defs (frontmatter + body), roles only
 │   ├── protocol/           # lenses.md lens table + shared-protocol.md (shared prose the briefs point at)
-│   ├── references/         # constitution.md · model-steps.md (byte-identical across all 7 skills) · sizing.md
+│   ├── references/         # constitution.md · model-steps.md (byte-identical across the 7 skills that ship it) · sizing.md
 │   ├── templates/          # 7 scaffolded doc templates (constitution · plan · spec · spec-tiny · task · tech-spec · test)
 │   ├── scripts/            # the shared core (master copy) + scaffold.sh
 │   ├── decisions/          # this skill's ADRs — including the moved monolith history and the retirement map (D-002)
@@ -604,7 +607,8 @@ skills/
 ├── spec-review/       # portable three-stage gated code review (7 role briefs, shared oracle, own test suite)
 ├── spec-ship/         # integration: push, PR from the spec's records, CI, review comments (own test suite)
 ├── spec-release/      # release: collect, version, changelog + notes, cut, post-release checklist (own test suite)
-└── spec-discover/     # five-stage pre-spec brainstorm panel (panelist + researcher briefs, own test suite)
+├── spec-discover/     # five-stage pre-spec brainstorm panel (panelist + researcher briefs, own test suite)
+└── spec-factory/      # five doc-state stations (discover → spec → build → review → validate; 9 role briefs, own test suite)
 tools/
 ├── sync.sh                 # shared installer: every skills/<name>/ → every harness root, SHA-verified
 ├── brief_grammar.py        # shared: exact allow-list for brief frontmatter (model, model-step, effort)

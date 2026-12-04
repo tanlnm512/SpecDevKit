@@ -7,19 +7,19 @@ pointers; the documents it names are canonical.
 
 ## What this repo is
 
-SpecDevKit — seven installable agent skills (`skills/spec-discover/`,
+SpecDevKit — eight installable agent skills (`skills/spec-discover/`,
 `skills/spec-define/`, `skills/spec-design/`, `skills/spec-build/`,
-`skills/spec-review/`, `skills/spec-ship/`,
-`skills/spec-release/`) plus their shared install/validation
-tooling (`tools/`). Python is stdlib-only — no third-party packages
-(C-06). The harness-neutral core — `scripts/`, agent briefs,
-`protocol/`, templates — never calls a harness API or branches on
-which harness runs it; per-harness surface (install layout, agent-def
-dialects, manifests) is generated under `tools/` (C-03).
+`skills/spec-review/`, `skills/spec-ship/`, `skills/spec-release/`,
+`skills/spec-factory/`) plus their shared install/validation tooling
+(`tools/`). Python is stdlib-only — no third-party packages (C-06).
+The harness-neutral core — `scripts/`, agent briefs, `protocol/`,
+templates — never calls a harness API or branches on which harness
+runs it; per-harness surface (install layout, agent-def dialects,
+manifests) is generated under `tools/` (C-03).
 
 ## Commands — run before declaring work done
 
-- Skill suites: `skills/<name>/tests/run.sh` for all seven skills
+- Skill suites: `skills/<name>/tests/run.sh` for all eight skills
 - Tooling suite: `tools/tests/run.sh`
 - Generated-surface drift: `python3 tools/drift-check.py` (contract,
   manifests, kit-rules, parity, diagrams, examples, personas, evals,
@@ -38,8 +38,9 @@ dialects, manifests) is generated under `tools/` (C-03).
     `tools/agent-defs.py`
   - `plugin.json` / `marketplace.json` ← `tools/plugin-manifest.py`
   - the `§ Engineering rules` sections in
-    `skills/spec-build/agents/developer.md` and
-    `skills/spec-review/agents/spec-review-fixer.md` ←
+    `skills/spec-build/agents/developer.md`,
+    `skills/spec-review/agents/spec-review-fixer.md`, and
+    `skills/spec-factory/agents/factory-builder.md` ←
     `rules/engineering-rules.md` via `tools/kit-rules.py`, and their
     `§ Budgets` sections ← `rules/agent-limits.md` (same tool)
     (`tools/sync.sh` also refreshes them before every install)
@@ -53,7 +54,10 @@ dialects, manifests) is generated under `tools/` (C-03).
   analyst, architect, tester, auditor · execute: developer, auditor,
   correctness, security, quality · review: scout, correctness, security,
   quality, fixer, confirmer, verifier · ship: integrator · release:
-  release-manager); a brief shipped twice stays
+  release-manager · factory: factory-researcher, factory-spec-writer,
+  factory-test-writer, factory-builder, factory-reviewer-code,
+  factory-reviewer-security, factory-reviewer-ux, factory-reviewer-ui,
+  factory-validator); a brief shipped twice stays
   byte-identical (`tools/tests/test_parity.py`). The per-harness
   workflow dialects are retired (D-035/D-016): the shared review oracle
   (`scripts/review_orchestrator.py`, D-014) and `graph.py --run` are

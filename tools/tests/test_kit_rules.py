@@ -19,6 +19,7 @@ SSHAPE = REPO_ROOT / "skills" / "spec-design"
 SEXEC = REPO_ROOT / "skills" / "spec-build"
 SCR = REPO_ROOT / "skills" / "spec-review"
 SBR = REPO_ROOT / "skills" / "spec-discover"
+SFACT = REPO_ROOT / "skills" / "spec-factory"
 SOURCE = REPO_ROOT / "rules" / "engineering-rules.md"
 LIMITS_SOURCE = REPO_ROOT / "rules" / "agent-limits.md"
 
@@ -74,7 +75,8 @@ def flat(text: str) -> str:
 
 class KitRulesParityTests(unittest.TestCase):
     CARRIERS = (SEXEC / "agents" / "developer.md",
-                SCR / "agents" / "spec-review-fixer.md")
+                SCR / "agents" / "spec-review-fixer.md",
+                SFACT / "agents" / "factory-builder.md")
 
     def test_carriers_match_the_canonical_source(self):
         body = SOURCE.read_text(encoding="utf-8")

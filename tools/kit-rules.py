@@ -14,9 +14,12 @@ kit's spawn channels already load:
   skills/spec-review/agents/spec-review-fixer.md
                                                      (the fix loop's
                                                       author agent)
+  skills/spec-factory/agents/factory-builder.md
+                                                     (the spec-factory
+                                                      builder agent)
 
 as two generated sections: "## Engineering rules (kit-wide)" (the whole
-source, both carriers) and "## Budgets (kit-enforced)" (the carrier's
+source, all carriers) and "## Budgets (kit-enforced)" (the carrier's
 own `## <role key>` subsection of agent-limits.md, so each brief states
 only the numbers it owes). An agent learns a limit by reading its
 brief, never by hitting it.
@@ -43,6 +46,8 @@ CARRIERS = (
      "spec-build developer"),
     (PKG_ROOT / "skills" / "spec-review" / "agents" / "spec-review-fixer.md",
      "spec-review fixer"),
+    (PKG_ROOT / "skills" / "spec-factory" / "agents" / "factory-builder.md",
+     "spec-factory builder"),
 )
 
 
