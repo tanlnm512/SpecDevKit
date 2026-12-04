@@ -33,7 +33,7 @@ which existing spec to resume).
   `factory-builder` spawns, `wave done`) until all tasks land or a task
   parks at `AWAITING HUMAN`.
 - `review <spec>` → open `stations/review.md`: verify `build` is `done`,
-  run `review plan`, `review diff`, one fresh wave of selected reviewers,
+  run `review diff`, `review plan`, one fresh wave of selected reviewers,
   `review record`, and `review verdict` — advancing to `validate` on
   `clean`, opening `(fix n/3)` back to `build` on `rework`, or stopping at
   `AWAITING HUMAN` on `stuck` or `exhausted`.

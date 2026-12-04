@@ -34,9 +34,10 @@ _HTML_ELEMENTS = (
     "label", "main", "mark", "nav", "option", "picture", "pre", "samp",
     "section", "select", "small", "source", "span", "strong", "sub",
     "summary", "sup", "table", "tbody", "td", "textarea", "tfoot", "th",
-    "thead", "time", "tr", "var", "video")
+    "thead", "time", "tr", "var", "video", "body", "head", "html", "link",
+    "meta", "noscript", "script", "style", "template", "title")
 PLACEHOLDER = re.compile(
-    r"(?<!\w)<(?!(?:%s)>)[a-z][a-z -]{2,}>" % "|".join(_HTML_ELEMENTS))
+    r"(?<!\w)<(?!(?:%s)[ >])[a-z][a-z -]{2,}>" % "|".join(_HTML_ELEMENTS))
 NEEDS_CLARIFICATION = "NEEDS CLARIFICATION"
 # Whatever sits inside an HTML comment (<!-- … -->) is prose: the
 # engine never parses an entry, an id, or a placeholder from it
@@ -640,24 +641,66 @@ def _within(path: str, parent: str) -> bool:
         or path.startswith(parent + "/")
 
 
-def _glob_root(pattern: str) -> str:
-    parts = pattern.split("/")
-    stop = next(i for i, part in enumerate(parts) if _has_glob(part))
-    return "/".join(parts[:stop])
+# Only `*` and `?` make an entry a pattern when entries are compared:
+# brackets alone are a literal path such as a Next.js `app/[id]/` dir.
+def _is_pattern(entry: str) -> bool:
+    return "*" in entry or "?" in entry
+
+
+def _segment_matches(literal: str, pattern: str) -> bool:
+    return fnmatch.fnmatchcase(literal, pattern) if _is_pattern(pattern) \
+        else literal == pattern
+
+
+def _path_matches(lit: list[str], pat: list[str], prefix_ok: bool) -> bool:
+    """Whether segments `lit` match glob segments `pat` (`**` spans any
+    number of segments); with `prefix_ok`, `lit` may also be a directory
+    holding a match."""
+    if not lit:
+        return not pat or prefix_ok or all(seg == "**" for seg in pat)
+    if not pat:
+        return False
+    if pat[0] == "**":
+        return _path_matches(lit, pat[1:], prefix_ok) \
+            or _path_matches(lit[1:], pat, prefix_ok)
+    return _segment_matches(lit[0], pat[0]) \
+        and _path_matches(lit[1:], pat[1:], prefix_ok)
+
+
+def _segments_meet(x: str, y: str) -> bool:
+    if not _is_pattern(x) or not _is_pattern(y):
+        literal, other = (x, y) if not _is_pattern(x) else (y, x)
+        return _segment_matches(literal, other)
+    if "[" in x or "[" in y:
+        return True
+    xs, ys = re.split(r"[*?]", x), re.split(r"[*?]", y)
+    heads = xs[0].startswith(ys[0]) or ys[0].startswith(xs[0])
+    tails = xs[-1].endswith(ys[-1]) or ys[-1].endswith(xs[-1])
+    return heads and tails
+
+
+def _globs_meet(a: list[str], b: list[str]) -> bool:
+    """Whether some file path can match both glob segment lists."""
+    if not a or not b:
+        return all(seg == "**" for seg in a + b)
+    if a[0] == "**":
+        return _globs_meet(a[1:], b) or _globs_meet(a, b[1:])
+    if b[0] == "**":
+        return _globs_meet(a, b[1:]) or _globs_meet(a[1:], b)
+    return _segments_meet(a[0], b[0]) and _globs_meet(a[1:], b[1:])
 
 
 def _touch_entries_overlap(a: str, b: str) -> bool:
-    if _within(a, b) or _within(b, a):
+    a_pat, b_pat = _is_pattern(a), _is_pattern(b)
+    if not a_pat and not b_pat:
+        return _within(a, b) or _within(b, a)
+    if a_pat and b_pat:
+        return _globs_meet(a.split("/"), b.split("/"))
+    pattern, literal = (a, b) if a_pat else (b, a)
+    if literal in ("", "."):
         return True
-    a_glob, b_glob = _has_glob(a), _has_glob(b)
-    if a_glob and b_glob:
-        ra, rb = _glob_root(a), _glob_root(b)
-        return _within(ra, rb) or _within(rb, ra)
-    if a_glob or b_glob:
-        pattern, literal = (a, b) if a_glob else (b, a)
-        return fnmatch.fnmatchcase(literal, pattern) \
-            or _within(_glob_root(pattern), literal)
-    return False
+    return _path_matches(literal.split("/"), pattern.split("/"),
+                         prefix_ok=True)
 
 
 def touches_overlap(a: list[str], b: list[str]) -> bool:

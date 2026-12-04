@@ -35,6 +35,7 @@ rerun is cheap: it resumes from the files alone.
       runs/validate.json   the validator's recorded verdict
       runs/digests/        every recorded digest, verbatim
       runs/review/         the diff and path list the reviewers read
+      runs/.write.lock     the writers' OS lock — kept, never committed
       notes/T###.md        fix-round evidence, append-only
 
 At `Tier: tiny` there is no tech.md, tasks.md, or tests.md: spec.md
@@ -146,8 +147,11 @@ expands against the repo, a directory is every file under it, a plain
 path is itself; no `Touches:` line is an empty set that conflicts with
 nothing. Entries are also compared as written, so a file no task has
 created yet still conflicts: two entries conflict when one is the
-other or lies under it, when a literal matches a glob, or when two
-globs share a root directory.
+other or lies under it, when a literal path matches a glob or is a
+directory that can hold a match, or when some path can match both
+globs. A glob's `*` and `?` stay within one path segment and `**`
+spans segments; brackets alone (`app/[id]/page.tsx`) read as a
+literal path.
 Everything else prints `deferred: T### (after T### | overlaps T### |
 wave full)`, and a `(blocked)` task prints `blocked: T###`.
 
@@ -440,8 +444,11 @@ same way. A reader skips a malformed row and never raises on one.
 Writing verbs hold an OS lock on `runs/.write.lock` for their whole
 run, so they never interleave; a verb waits up to `WRITE_LOCK_WAIT_S`
 (120 s) and then exits 1. The lock ends with its process, so a crashed
-writer leaves nothing to clear; the file itself is never removed. A git command that fails during `review diff`
-or `review plan` exits 1; it never yields an empty diff.
+writer leaves nothing to clear; the file itself is never removed. A
+lock file another user owns is opened read-only and locked the same
+way; a filesystem that cannot lock at all exits 1 at once. A git
+command that fails during `review diff` or `review plan` exits 1; it
+never yields an empty diff.
 
 ### Records the session keeps
 

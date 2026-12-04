@@ -38,6 +38,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import errno
 import hashlib
 import json
 import os
@@ -105,6 +106,11 @@ else:
         fcntl.flock(fd, fcntl.LOCK_UN)
 
 
+# Errnos that mean "another holder", not "this filesystem cannot lock".
+_LOCK_CONTENDED = {errno.EAGAIN, errno.EWOULDBLOCK, errno.EACCES,
+                   getattr(errno, "EDEADLOCK", errno.EDEADLK)}
+
+
 def _acquire_write_lock(specdir: Path) -> int:
     """One writing verb per spec at a time: every write reads, then
     rewrites, the ledger and the records. The OS lock dies with its
@@ -112,17 +118,30 @@ def _acquire_write_lock(specdir: Path) -> int:
     itself is never removed, since a fresh inode would admit a second
     holder."""
     path = specdir / "runs" / contract.WRITE_LOCK_NAME
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd = os.open(str(path), os.O_RDWR | os.O_CREAT, 0o644)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            fd = os.open(str(path), os.O_RDWR | os.O_CREAT, 0o644)
+        except PermissionError:
+            # Another user's lock file: a read-only handle locks as well.
+            fd = os.open(str(path), os.O_RDONLY)
+    except OSError as exc:
+        raise FactoryError(f"refused: cannot open runs/"
+                           f"{contract.WRITE_LOCK_NAME}: {exc.strerror}")
     deadline = time.monotonic() + contract.WRITE_LOCK_WAIT_S
     while True:
         try:
             _try_lock(fd)
-        except OSError:
-            if time.monotonic() < deadline:
+        except OSError as exc:
+            contended = exc.errno in _LOCK_CONTENDED
+            if contended and time.monotonic() < deadline:
                 time.sleep(0.2)
                 continue
             os.close(fd)
+            if not contended:
+                raise FactoryError(f"refused: cannot lock runs/"
+                                   f"{contract.WRITE_LOCK_NAME}: "
+                                   f"{exc.strerror}")
             raise FactoryError(
                 f"refused: another factory.py write still holds "
                 f"runs/{contract.WRITE_LOCK_NAME} after "

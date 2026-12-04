@@ -79,7 +79,8 @@ class TestCheck(unittest.TestCase):
         tech_path = self.fx.spec_dir / "tech.md"
         tech_path.write_text(
             tech_path.read_text(encoding="utf-8")
-            + "\nReturns `Promise<string>`; the panel sits in <details>.\n",
+            + "\nReturns `Promise<string>`; the panel sits in <details>,"
+            " <details open> or <template>, under <title>.\n",
             encoding="utf-8",
         )
         res = self._run_check("--contract-only")

@@ -639,7 +639,12 @@ class TestFactory(unittest.TestCase):
             ("src/new/", "src/new/a.py", True),
             ("app/[id]/page.tsx", "app/[id]/page.tsx", True),
             ("src/new/*.py", "src/new/*.py", True),
+            ("src/new", "src/*/a.py", True),
+            ("**/*.py", "src/new/a.py", True),
             ("src/x.py", "src/auth/*.py", False),
+            ("app/[id]/page.tsx", "app/[slug]/page.tsx", False),
+            ("*.md", "docs/a.md", False),
+            ("docs/*.md", "src/*.py", False),
         ]
         for t1, t2, overlaps in cases:
             with self.subTest(t1=t1, t2=t2):
@@ -709,6 +714,16 @@ class TestFactory(unittest.TestCase):
                 lock.write_text(leftover, encoding="utf-8")
                 res = _fixture.run(verb, fx.root)
                 self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+
+    @unittest.skipUnless(os.name == "posix" and os.geteuid() != 0,
+                         "needs a file mode the writer cannot override")
+    def test_write_lock_on_a_read_only_lock_file(self) -> None:
+        fx, spec = self._locked()
+        lock = fx.spec_dir / "runs" / ".write.lock"
+        lock.write_text("", encoding="utf-8")
+        lock.chmod(0o444)
+        res = _fixture.run(["wave", "claim", spec, "--task", "T001"], fx.root)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
 
     def test_records_edited_outside_the_engine_stop_the_line(self) -> None:
         fx, spec = self._locked()
