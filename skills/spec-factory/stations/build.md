@@ -32,11 +32,15 @@ arbitrates.
 4. Emit a fresh, self-contained payload for each admitted task:
    `scripts/factory.py payload <spec> --role factory-builder --task T### [--attempt N]`
    - Pass `--attempt N` whenever the task carries an open `(fix n/3)`
-     marker. On `N = 3` (`MAX_ATTEMPTS`), the engine emits
-     `- Model step: step-up` (`references/model-assignment.md`).
+     marker — N is that marker's number, which `review rework` printed
+     and which can differ from the review attempt that opened it. On
+     `N = 3` (`MAX_ATTEMPTS`), the engine emits `- Model step: step-up`
+     (`references/model-assignment.md`).
    - Confirm the payload carries the task entry verbatim, the `Proof:`
-     commands it owns, and (for fix rounds) the open `BLOCK` findings from
-     attempt N verbatim.
+     commands it owns, and (for fix rounds) the open `BLOCK` findings
+     from the round that opened it verbatim, plus the accumulated
+     `notes/T###.md` evidence under `### Fix-round evidence` when that
+     file exists.
 5. Spawn the wave — one fresh `factory-builder` per admitted task, in one
    parallel batch (at most 5 spawns). Apply each payload's Model step and
    Reasoning effort per `references/model-assignment.md`. Builders never
@@ -49,7 +53,8 @@ arbitrates.
      tried, what passed or failed — appended, never rewritten).
    - Record completion through the engine:
      `scripts/factory.py wave done <spec> --task T### --digest <file> [--round N]`
-     (pass `--round N` for a fix round so `(fixed n/3)` is written beside
+     (pass `--round N` for a fix round, with N the number of the task's
+     open `(fix N/3)` marker, so `(fixed N/3)` is written beside
      `(implemented)`).
    - **Digest refusal (exit 1 malformed, exit 3 tools short)**: never count
      this as a fix round and never move a task marker manually. Re-spawn the

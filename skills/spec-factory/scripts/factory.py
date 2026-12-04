@@ -4,7 +4,8 @@
 Every decision in contracts/run.md is derived here from doc state under
 specs/<name>/ — never from memory or a session log. This script is the
 sole writer of task markers, runs/, and contract.lock.json; only the
-session writes [x], Status, Delivered, and notes/.
+session writes [x], Status, and Delivered; notes/ is append-only for
+the builder (its own task id) and the session.
 
 The ledger chain (`runs/ledger.jsonl`) is verified before every write:
 while `ledger verify` fails, every writing verb exits 1 and writes
@@ -57,6 +58,11 @@ import digest_schema  # noqa: E402
 import docstate  # noqa: E402
 import review_select  # noqa: E402
 
+# The verdict vocabularies are the contract's; the engine spells them
+# once, here.
+INCOMPLETE, CLEAN, REWORK, STUCK, EXHAUSTED = contract.REVIEW_VERDICTS
+APPROVE, ESCALATE_HUMAN, VALIDATOR_REWORK = contract.VALIDATE_VERDICTS
+
 
 class FactoryError(Exception):
     """A refusal main() prints to stderr and exits with."""
@@ -75,8 +81,17 @@ def _utc_now() -> str:
 
 def _atomic_write(path: Path, text: str, newline: str | None = None) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        mode = path.stat().st_mode & 0o777
+    except OSError:
+        # mkstemp's 0600 would stick: a new file gets what a plain
+        # open() gives it, so a tree shared by two users stays usable.
+        umask = os.umask(0)
+        os.umask(umask)
+        mode = 0o666 & ~umask
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".tmp-")
     try:
+        os.chmod(tmp, mode)
         with os.fdopen(fd, "w", encoding="utf-8", newline=newline) as fh:
             fh.write(text)
         os.replace(tmp, path)
@@ -253,13 +268,24 @@ def _add_marker(line: str, token: str) -> str:
 
 
 def _rewrite_holder_lines(tasks: dict, updates: dict[int, str]) -> None:
-    raw = tasks["text"]
-    trailing_nl = raw.endswith("\n")
-    lines = raw.splitlines()
+    if not updates:
+        return
+    raw = tasks["path"].read_bytes()
+    try:
+        raw.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        # The readers decode leniently; a rewrite would replace the
+        # offending bytes with U+FFFD and destroy them.
+        raise FactoryError(
+            f"refused: {tasks['path'].name} holds a byte that is not "
+            f"UTF-8 at offset {exc.start} — repair it by hand; the "
+            "engine never rewrites what it cannot decode") from exc
+    trailing_nl = tasks["text"].endswith("\n")
+    lines = tasks["text"].splitlines()
     for idx, new_line in updates.items():
         lines[idx] = new_line
     out = "\n".join(lines) + ("\n" if trailing_nl else "")
-    crlf = b"\r\n" in Path(tasks["path"]).read_bytes()
+    crlf = b"\r\n" in raw
     _atomic_write(tasks["path"], out, newline="\r\n" if crlf else None)
 
 
@@ -380,18 +406,18 @@ def compute_review_verdict(specdir: Path) -> tuple[str | None, str]:
     latest = attempts[-1]
     n = int(latest.get("attempt", 0))
     if awaiting is not None and int(awaiting) > n:
-        return "rework", (f"rework opened by the validator — ready for "
-                          f"review attempt {int(awaiting)}")
+        return REWORK, (f"rework opened by the validator — ready for "
+                        f"review attempt {int(awaiting)}")
 
     recorded = set((latest.get("reviewers") or {}).keys())
     missing = [r for r, _why in _selected_panel(specdir) if r not in recorded]
     if missing:
-        return "incomplete", (f"attempt {n}: no digest from "
-                              f"{', '.join(missing)}")
+        return INCOMPLETE, (f"attempt {n}: no digest from "
+                            f"{', '.join(missing)}")
 
     open_blocks = _open_blocks_in(latest)
     if not open_blocks:
-        return "clean", f"attempt {n}: 0 open BLOCK findings"
+        return CLEAN, f"attempt {n}: 0 open BLOCK findings"
 
     prev = next((a for a in attempts if int(a.get("attempt", 0)) == n - 1),
                 None)
@@ -400,18 +426,18 @@ def compute_review_verdict(specdir: Path) -> tuple[str | None, str]:
         curr_sigs = {f["signature"] for f in open_blocks}
         repeated = sorted(curr_sigs & prev_sigs)
         if repeated:
-            return "stuck", (f"BLOCK signature {repeated[0]} repeated "
-                             f"from attempt {n - 1}")
+            return STUCK, (f"BLOCK signature {repeated[0]} repeated "
+                           f"from attempt {n - 1}")
 
     if n >= contract.MAX_ATTEMPTS:
-        return "exhausted", (f"{len(open_blocks)} open BLOCK(s) at "
-                             f"attempt {n}/{contract.MAX_ATTEMPTS}")
+        return EXHAUSTED, (f"{len(open_blocks)} open BLOCK(s) at "
+                           f"attempt {n}/{contract.MAX_ATTEMPTS}")
 
     if latest.get("rework"):
-        return "rework", (f"round {n} sent back and built — ready for "
-                          f"review attempt {n + 1}")
-    return "rework", (f"{len(open_blocks)} open BLOCK(s) in round {n} — "
-                      f"run review rework --attempt {n}")
+        return REWORK, (f"round {n} sent back and built — ready for "
+                        f"review attempt {n + 1}")
+    return REWORK, (f"{len(open_blocks)} open BLOCK(s) in round {n} — "
+                    f"run review rework --attempt {n}")
 
 
 def _spec_exclude_rel(repo: Path, specdir: Path) -> str | None:
@@ -441,7 +467,7 @@ def _git_changed_and_diff(specdir: Path, base_override: str | None
         return "base unresolvable", [], ""
     chk = subprocess.run(
         ["git", "-C", str(repo), "rev-parse", "--verify", f"{base}^{{commit}}"],
-        capture_output=True, text=True)
+        capture_output=True, text=True, errors="replace")
     if chk.returncode != 0:
         return "base unresolvable", [], ""
 
@@ -453,7 +479,7 @@ def _git_changed_and_diff(specdir: Path, base_override: str | None
     def git(*argv: str) -> str:
         res = subprocess.run(
             ["git", "-C", str(repo), "-c", "core.quotePath=false", *argv],
-            capture_output=True, text=True)
+            capture_output=True, text=True, errors="replace")
         if res.returncode != 0:
             raise FactoryError(f"git {argv[0]} failed (exit "
                                f"{res.returncode}): {res.stderr.strip()}")
@@ -642,9 +668,9 @@ def compute_stations(specdir: Path) -> dict[str, dict[str, str]]:
         out["review"] = {"state": "blocked", "reason": "waiting on build"}
     elif verdict is None:
         out["review"] = {"state": "READY", "reason": "no review recorded"}
-    elif verdict == "clean":
+    elif verdict == CLEAN:
         out["review"] = {"state": "done", "reason": vwhy}
-    elif verdict in ("rework", "incomplete"):
+    elif verdict in (REWORK, INCOMPLETE):
         out["review"] = {"state": "READY", "reason": vwhy}
     else:
         out["review"] = {"state": f"AWAITING HUMAN (review {verdict})",
@@ -677,7 +703,7 @@ def compute_stations(specdir: Path) -> dict[str, dict[str, str]]:
         elif not val.get("exists") or val.get("verdict") is None:
             out["validate"] = {"state": "READY",
                                "reason": "no validator verdict recorded"}
-        elif val["verdict"] == "APPROVE":
+        elif val["verdict"] == APPROVE:
             if latest_gates and latest_gates["green"]:
                 out["validate"] = {
                     "state": "AWAITING HUMAN (commit)",
@@ -691,13 +717,13 @@ def compute_stations(specdir: Path) -> dict[str, dict[str, str]]:
                     "state": "READY",
                     "reason": "validator approved — run gate run",
                 }
-        elif val["verdict"] == "ESCALATE_HUMAN":
+        elif val["verdict"] == ESCALATE_HUMAN:
             reasons = val.get("reasons") or "unspecified"
             out["validate"] = {
                 "state": f"AWAITING HUMAN (validator escalated: {reasons})",
                 "reason": reasons,
             }
-        elif val["verdict"] == "REWORK":
+        elif val["verdict"] == VALIDATOR_REWORK:
             attempts = _review_data_raw(specdir).get("attempts") or []
             last_n = max((int(a.get("attempt", 0)) for a in attempts),
                          default=0)
@@ -970,7 +996,7 @@ def cmd_review_verdict(args) -> int:
         print("none recorded")
         return 3
     print(verdict)
-    return 0 if verdict == "clean" else 1
+    return 0 if verdict == CLEAN else 1
 
 
 def cmd_review_rework(args) -> int:
@@ -1021,11 +1047,44 @@ def cmd_review_rework(args) -> int:
     else:
         target_ids.update(task_paths.keys())
 
-    marker = f"(fix {args.attempt}/{contract.MAX_ATTEMPTS})"
+    targets = [e for e in unstruck if e["id"] in target_ids]
+    ordered = sorted(target_ids)
+    named = ", ".join(ordered)
+    if not targets:
+        print("refused: no unstruck task to open a fix round on",
+              file=sys.stderr)
+        return 4
+
+    def _round_markers(e: dict) -> tuple[set[int], set[int]]:
+        """(open, closed) round numbers on the entry's first line."""
+        opens = {int(n) for n in docstate.FIX_OPEN.findall(e["first_line"])}
+        closed = {int(n) for n in docstate.FIX_CLOSED.findall(
+            e["first_line"])}
+        return opens, closed
+
+    marker_rounds = {e["id"]: _round_markers(e) for e in targets}
+    open_ids = sorted(tid for tid, (opens, closed)
+                      in marker_rounds.items()
+                      if args.attempt in opens - closed)
+    if open_ids:
+        print(f"refused: fix round {args.attempt}/"
+              f"{contract.MAX_ATTEMPTS} is already open on: "
+              + ", ".join(open_ids),
+              file=sys.stderr)
+        return 4
+
+    # A round number any target carries is never reused: the one a
+    # validator REWORK opened as attempt N sits closed on the line when
+    # N's own BLOCK arrives, and that BLOCK still needs a builder.
+    round_no = args.attempt
+    while any(round_no in opens | closed
+              for opens, closed in marker_rounds.values()):
+        round_no += 1
+
+    marker = f"(fix {round_no}/{contract.MAX_ATTEMPTS})"
     updates: dict[int, str] = {}
-    for e in unstruck:
-        if e["id"] in target_ids:
-            updates[e["line"]] = _add_marker(e["first_line"], marker)
+    for e in targets:
+        updates[e["line"]] = _add_marker(e["first_line"], marker)
     _rewrite_holder_lines(tasks, updates)
 
     # Clear any prior validate.json (a rework supersedes it); mark
@@ -1041,15 +1100,15 @@ def cmd_review_rework(args) -> int:
     _atomic_write(specdir / "runs" / "review.json",
                   json.dumps(data, indent=2) + "\n")
 
-    ordered = sorted(target_ids)
     _append_ledger(specdir, "review", {
         "action": "rework",
         "attempt": args.attempt,
+        "round": round_no,
         "tasks": ordered,
         "override": bool(args.override),
     }, records=("runs/review.json", "runs/validate.json"))
-    print(f"opened fix round {args.attempt}/{contract.MAX_ATTEMPTS} on: "
-          + ", ".join(ordered))
+    print(f"opened fix round {round_no}/{contract.MAX_ATTEMPTS} on: "
+          + named)
     return 0
 
 
@@ -1102,6 +1161,7 @@ def _run_gate_command(cmd: str, cwd: Path) -> int | None:
     try:
         return subprocess.run(cmd, shell=True, cwd=str(cwd),
                               capture_output=True, text=True,
+                              errors="replace",
                               timeout=contract.GATE_COMMAND_TIMEOUT_S
                               ).returncode
     except subprocess.TimeoutExpired:
@@ -1304,7 +1364,8 @@ def cmd_lock(args) -> int:
     base = None
     if repo is not None:
         res = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"],
-                             capture_output=True, text=True)
+                             capture_output=True, text=True,
+                             errors="replace")
         if res.returncode == 0:
             base = res.stdout.strip()
     payload = {
@@ -1330,6 +1391,24 @@ def _resolve_brief_role(raw: str) -> str | None:
     if reviewer in contract.ROLES:
         return reviewer
     return None
+
+
+def _diff_inputs(specdir: Path) -> list[str]:
+    """The diff file and path list the readers judge, or — when
+    `review diff` skipped — the notice naming the files to read
+    instead."""
+    diff_file = specdir / "runs" / "review" / "diff.patch"
+    paths_file = specdir / "runs" / "review" / "paths.txt"
+    if diff_file.is_file() and paths_file.is_file():
+        return [f"- Diff: {diff_file}", f"- Paths: {paths_file}"]
+    tasks = docstate.read_tasks(specdir)
+    touches = sorted({t for e in (tasks.get("entries") or [])
+                      if not e["struck"] for t in e["touches"]})
+    lines = ["- Diff: SKIPPED \u2014 read the files named in "
+             "tasks' Touches: lines"]
+    if touches:
+        lines.append("- Touches: " + ", ".join(touches))
+    return lines
 
 
 def cmd_payload(args) -> int:
@@ -1407,22 +1486,16 @@ def cmd_payload(args) -> int:
                 lines.append("### Open findings from last attempt")
                 for blk in open_blocks:
                     lines.append(blk["line_text"])
+        notes = specdir / "notes" / f"{args.task}.md"
+        if notes.is_file():
+            lines.append("")
+            lines.append(f"### Fix-round evidence (notes/{args.task}.md)")
+            lines.append(notes.read_text(encoding="utf-8",
+                                         errors="replace").rstrip("\n"))
 
     elif role.startswith("factory-reviewer-"):
-        diff_file = specdir / "runs" / "review" / "diff.patch"
-        paths_file = specdir / "runs" / "review" / "paths.txt"
         lines.append("")
-        if diff_file.is_file() and paths_file.is_file():
-            lines.append(f"- Diff: {diff_file}")
-            lines.append(f"- Paths: {paths_file}")
-        else:
-            tasks = docstate.read_tasks(specdir)
-            touches = sorted({t for e in (tasks.get("entries") or [])
-                              if not e["struck"] for t in e["touches"]})
-            lines.append("- Diff: SKIPPED \u2014 read the files named in "
-                         "tasks' Touches: lines")
-            if touches:
-                lines.append("- Touches: " + ", ".join(touches))
+        lines += _diff_inputs(specdir)
         data = _review_data_raw(specdir)
         attempts = sorted(data.get("attempts") or [],
                           key=lambda a: int(a.get("attempt", 0)))
@@ -1435,12 +1508,7 @@ def cmd_payload(args) -> int:
                     lines.append(blk["line_text"])
 
     elif role == "factory-validator":
-        diff_file = specdir / "runs" / "review" / "diff.patch"
-        paths_file = specdir / "runs" / "review" / "paths.txt"
-        if diff_file.is_file():
-            lines.append(f"- Diff: {diff_file}")
-        if paths_file.is_file():
-            lines.append(f"- Paths: {paths_file}")
+        lines += _diff_inputs(specdir)
         latest_gates = _latest_gate_run(specdir)
         if latest_gates:
             lines.append("")

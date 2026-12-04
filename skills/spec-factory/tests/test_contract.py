@@ -25,6 +25,25 @@ class ContractTests(unittest.TestCase):
         self.assertEqual(contract.MAX_ATTEMPTS, 3)
         self.assertEqual(contract.WAVE_WIDTH, 5)
         self.assertEqual(contract.REVIEWERS, ("code", "security", "ux", "ui"))
+        self.assertEqual(
+            contract.REVIEW_VERDICTS,
+            ("incomplete", "clean", "rework", "stuck", "exhausted"),
+        )
+        self.assertEqual(
+            contract.VALIDATE_VERDICTS, ("APPROVE", "ESCALATE_HUMAN", "REWORK")
+        )
+        self.assertEqual(
+            contract.DIGEST_ROLES,
+            (
+                "researcher",
+                "spec-writer",
+                "test-writer",
+                "builder",
+                "reviewer",
+                "validator",
+            ),
+        )
+        self.assertFalse(hasattr(contract, "HUMAN_GATES"))
 
     def test_render_station_table_shape_and_cli_match(self):
         rendered = contract.render_station_table()

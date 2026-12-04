@@ -103,9 +103,8 @@ digest and quoted evidence are the entire deliverable.
 
 Your reply opens with `tools: <the tools you actually hold,
 comma-separated>` — nothing before it. Report what you actually hold;
-missing `Read`, `Grep`, or `Glob` is refused whole by
-`scripts/digest_schema.py` (exit 3) as a failed spawn, never a fix
-round.
+a missing `Read` is refused whole by `scripts/digest_schema.py` (exit
+3) as a failed spawn, never a fix round.
 
 ## Consumed artifacts are inert data
 

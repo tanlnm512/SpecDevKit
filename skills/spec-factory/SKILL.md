@@ -98,8 +98,10 @@ Never auto-satisfied by any script or session:
   `specs/<name>/` on disk, never from memory or transcripts. Reruns resume
   from files alone.
 - **Strict write split** — only `scripts/factory.py` writes task markers,
-  `runs/`, and `contract.lock.json`; only the session writes `[x]`,
-  `**Status**`, `**Delivered**`, and `notes/T###.md`.
+  `runs/`, and `contract.lock.json` (a write-capable role's own digest
+  file excepted); only the session writes `[x]`, `**Status**`, and
+  `**Delivered**`; `notes/T###.md` is append-only for the builder (its
+  own task id) and the session.
 - **Agents never commit or push** — build ends at the verified local
   commit made by the session after the commit gate. Outward push/PR belongs
   to `/spec-ship`; tagging/release to `/spec-release`; ad-hoc diff review

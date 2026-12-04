@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import shutil
 import sys
 import tempfile
@@ -66,6 +67,30 @@ class TestDocstate(unittest.TestCase):
         self.assertEqual(
             [tc["id"] for tc in tests["entries"]], ["TC-001", "TC-002"]
         )
+
+    def test_placeholder_gate_sees_every_shipped_template_token(
+        self,
+    ) -> None:
+        # Deliberately over-broad oracle: an independent count of what
+        # the shipped templates hold, so a blind spot in PLACEHOLDER
+        # cannot hide a token the gate must see.
+        oracle = re.compile(r"(?<!\w)<[A-Za-z][^<>]*?>")
+        for path in sorted(_fixture.TEMPLATES.glob("*.md")):
+            with self.subTest(path.name):
+                body = docstate.strip_comments(
+                    path.read_text(encoding="utf-8"))
+                self.assertEqual(docstate.PLACEHOLDER.findall(body),
+                                 oracle.findall(body))
+
+    def test_placeholder_gate_sees_the_shapes_the_old_gate_missed(
+        self,
+    ) -> None:
+        for token in ("<YYYY-MM-DD>", "<FR-001 short description>",
+                      "<Area>"):
+            self.assertIsNotNone(docstate.PLACEHOLDER.search(token), token)
+        self.assertIsNotNone(docstate.PLACEHOLDER.search(
+            "## Problem\n<The problem or opportunity in the user's words "
+            "— what hurts, for whom,\nand the cost of the status quo.>"))
 
     def test_task_markers_done_and_struck(self) -> None:
         fx = self._make_repo()
@@ -270,6 +295,41 @@ class TestDocstate(unittest.TestCase):
         self.assertFalse(bad["valid"])
         self.assertIsNotNone(bad["problem"])
         self.assertIn("row 2", bad["problem"])
+
+    def test_manual_proof_reason_strips_its_separator(self) -> None:
+        def why(proof: str) -> str | None:
+            cases = docstate._parse_test_cases(
+                ["### TC-001 — Locks the user out",
+                 "- **Proves**: FR-001",
+                 f"- **Proof**: {proof}"])
+            return cases[0]["manual_why"]
+
+        self.assertEqual(why("MANUAL — no browser automation"),
+                         "no browser automation")
+        self.assertEqual(why("MANUAL - no browser automation"),
+                         "no browser automation")
+        self.assertIsNone(why("MANUAL"))
+
+    def test_bracket_only_touches_expand_as_literal_paths(self) -> None:
+        root = self._make_dir()
+        page = root / "app2" / "i" / "page.tsx"
+        page.parent.mkdir(parents=True)
+        page.write_text("export default null;\n", encoding="utf-8")
+        # A bracket-only entry is a literal path (run.md), not a glob:
+        # a sibling the character class would match must not join, and
+        # a bracketed path with nothing on disk must not be dropped.
+        self.assertEqual(
+            docstate.expand_touches(root, ["app2/[id]/page.tsx"]),
+            {"app2/[id]/page.tsx"})
+        self.assertEqual(
+            docstate.expand_touches(root, ["app4/[id]/page.tsx"]),
+            {"app4/[id]/page.tsx"})
+        self.assertEqual(
+            docstate.expand_touches(root, ["app4/plain/page.tsx"]),
+            {"app4/plain/page.tsx"})
+        self.assertFalse(
+            docstate.touches_overlap(["app2/[id]/page.tsx"],
+                                     ["app2/i/page.tsx"]))
 
     def test_checks_command_accepts_both_quoted_forms(self) -> None:
         # the contract prints the skip form backticked, like the command

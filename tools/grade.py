@@ -255,6 +255,19 @@ def skill_dogfood_targets(skill):
             (str(d.relative_to(ROOT)), [sys.executable, str(checker), str(d)])
             for d in dirs
         ]
+    if skill == "spec-factory":
+        checker = SKILLS_DIR / skill / "scripts" / "check.py"
+        # own-type artifact: a factory spec dir. spec.md's parser-exact
+        # **Checks** header is the factory contract's alone — the other
+        # skills' docsets under specs/ carry none — and the checker
+        # reads the whole dir, intent and contract.
+        dirs = [p.parent for p in sorted((ROOT / "specs").glob("*/spec.md"))
+                if re.search(r"(?m)^\*\*Checks\*\*:",
+                             p.read_text(encoding="utf-8", errors="replace"))]
+        return [
+            (str(d.relative_to(ROOT)), [sys.executable, str(checker), str(d)])
+            for d in dirs
+        ]
     return []
 
 

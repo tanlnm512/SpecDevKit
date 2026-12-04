@@ -24,20 +24,33 @@ from pathlib import Path
 
 # --- shared line shapes -------------------------------------------------
 
-# Template placeholders: <name>, <verb phrase> … (letters, spaces,
-# hyphens only). A word character before `<` is a generic such as
-# Promise<string>, and an HTML element name is real markup.
+# Template placeholders: an angle-bracketed run of prose — <name>,
+# <YYYY-MM-DD>, or a sentence that wraps onto the next line. Not a
+# placeholder: a word character before `<` (a generic such as
+# Promise<string>), an HTML element (real markup), or a CommonMark
+# autolink (<https://…>, <user@example.com>).
 _HTML_ELEMENTS = (
-    "abbr", "article", "aside", "audio", "blockquote", "button", "caption",
-    "center", "cite", "code", "dfn", "details", "dialog", "div", "figcaption",
-    "figure", "footer", "form", "header", "iframe", "img", "input", "kbd",
-    "label", "main", "mark", "nav", "option", "picture", "pre", "samp",
-    "section", "select", "small", "source", "span", "strong", "sub",
-    "summary", "sup", "table", "tbody", "td", "textarea", "tfoot", "th",
-    "thead", "time", "tr", "var", "video", "body", "head", "html", "link",
-    "meta", "noscript", "script", "style", "template", "title")
+    "a", "abbr", "address", "area", "article", "aside", "audio", "b",
+    "base", "bdi", "bdo", "blockquote", "body", "br", "button", "canvas",
+    "caption", "cite", "code", "col", "colgroup", "data", "datalist",
+    "dd", "del", "details", "dfn", "dialog", "div", "dl", "dt", "em",
+    "embed", "fieldset", "figcaption", "figure", "footer", "form",
+    "h1", "h2", "h3", "h4", "h5", "h6", "head", "header", "hgroup",
+    "hr", "html", "i", "iframe", "img", "input", "ins", "kbd", "label",
+    "legend", "li", "link", "main", "map", "mark", "menu", "meta",
+    "meter", "nav", "noscript", "object", "ol", "optgroup", "option",
+    "output", "p", "param", "picture", "pre", "progress", "q", "rp",
+    "rt", "ruby", "s", "samp", "script", "search", "section", "select",
+    "slot", "small", "source", "span", "strong", "style", "sub",
+    "summary", "sup", "table", "tbody", "td", "template", "textarea",
+    "tfoot", "th", "thead", "time", "title", "tr", "track", "u", "ul",
+    "var", "video", "wbr")
+_AUTOLINK = (r"(?!(?:[a-z][a-z0-9+.-]*:)?[^<>\s@]*@[^<>\s]*>"
+             r"|[a-z][a-z0-9+.-]*://[^<>\s]*>)")
+# The body's bound keeps an unclosed `<` in prose from swallowing the page.
 PLACEHOLDER = re.compile(
-    r"(?<!\w)<(?!(?:%s)[ >])[a-z][a-z -]{2,}>" % "|".join(_HTML_ELEMENTS))
+    r"(?<!\w)<" + _AUTOLINK
+    + r"(?!(?:%s)[\s/>])[A-Za-z][^<>]{2,199}>" % "|".join(_HTML_ELEMENTS))
 NEEDS_CLARIFICATION = "NEEDS CLARIFICATION"
 # Whatever sits inside an HTML comment (<!-- … -->) is prose: the
 # engine never parses an entry, an id, or a placeholder from it
@@ -129,6 +142,11 @@ def strip_comments(text: str) -> str:
     return HTML_COMMENT.sub(lambda m: "\n" * m.group(0).count("\n"), text)
 
 
+def placeholder_shown(token: str) -> str:
+    """A matched placeholder on one line — its line breaks collapsed."""
+    return " ".join(token.split())
+
+
 def read_intent(specdir: Path) -> dict:
     """intent.md — discover's artifact, read for the discover station."""
     path = Path(specdir) / "intent.md"
@@ -157,7 +175,8 @@ def discover_state(intent: dict) -> tuple[bool, str]:
     if intent.get("empty"):
         return False, "intent.md is empty"
     if intent.get("placeholders"):
-        return False, "a template placeholder survived in intent.md"
+        return False, ("a template placeholder survived in intent.md: "
+                       + placeholder_shown(intent["placeholders"][0]))
     if intent.get("open_markers"):
         return False, (f"{intent['open_markers']} open NEEDS "
                        "CLARIFICATION marker(s)")
@@ -366,7 +385,7 @@ def _parse_test_cases(lines: list[str]) -> list[dict]:
             value = fm.group(1).strip()
             if value.upper().startswith("MANUAL"):
                 current["manual"] = True
-                current["manual_why"] = value[6:].lstrip(
+                current["manual_why"] = value[6:].strip().lstrip(
                     "\u2014-").strip() or None
             else:
                 current["proof"] = value.strip("`").strip()
@@ -593,10 +612,6 @@ def read_validate(specdir: Path) -> dict:
 
 # --- Touches expansion ----------------------------------------------------
 
-def _has_glob(entry: str) -> bool:
-    return any(c in entry for c in "*?[")
-
-
 def _norm_touch(entry: str) -> str:
     return posixpath.normpath(entry.strip())
 
@@ -621,7 +636,7 @@ def expand_touches(repo_root: Path | None, touches: list[str]) -> set[str]:
         if not entry:
             continue
         p = root / entry
-        if _has_glob(entry) and not p.exists():
+        if _is_pattern(entry) and not p.exists():
             for hit in glob.glob(str(root / entry), recursive=True):
                 hp = Path(hit)
                 if hp.is_file():

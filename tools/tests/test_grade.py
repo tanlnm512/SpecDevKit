@@ -7,6 +7,7 @@ judgment half.
 """
 
 import re
+import shutil
 import sys
 import tempfile
 import unittest
@@ -194,6 +195,42 @@ class GrammarPenaltyTests(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertIn("| A3 Cost tiering & portability | 7/10 | "
                       "brief grammar: `model: inherit+1` |", buf.getvalue())
+
+
+class DogfoodMappingTests(unittest.TestCase):
+    """A branch in skill_dogfood_targets must resolve a known skill to
+    its own-type artifacts: for spec-factory that is a spec dir whose
+    spec.md carries the parser-exact **Checks** header, gated by the
+    skill's own checker. A non-UTF-8 body byte must not crash the
+    walk — the header match is ASCII."""
+
+    def test_spec_factory_dogfood_targets_are_factory_spec_dirs(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            checker = root / "skills" / "spec-factory" / "scripts" / "check.py"
+            checker.parent.mkdir(parents=True)
+            shutil.copy(ROOT / "skills" / "spec-factory" / "scripts"
+                        / "check.py", checker)
+            demo = root / "specs" / "factory-demo"
+            demo.mkdir(parents=True)
+            (demo / "spec.md").write_text(
+                "# factory demo\n\n**Checks**: `true`\n", encoding="utf-8")
+            latin1 = root / "specs" / "latin1-demo"
+            latin1.mkdir(parents=True)
+            # written as bytes: a Latin-1 body byte under the same header
+            (latin1 / "spec.md").write_bytes(
+                b"**Checks**: `true`\n<!-- caf\xe9 -->\n")
+            legacy = root / "specs" / "legacy-spec"
+            legacy.mkdir(parents=True)
+            (legacy / "spec.md").write_text(
+                "# legacy spec\n\n**Tier**: tiny\n", encoding="utf-8")
+            with mock.patch.object(grade, "ROOT", root), \
+                    mock.patch.object(grade, "SKILLS_DIR", root / "skills"):
+                targets = grade.skill_dogfood_targets("spec-factory")
+            self.assertEqual([name for name, _ in targets],
+                             ["specs/factory-demo", "specs/latin1-demo"])
+            self.assertEqual(targets[0][1],
+                             [sys.executable, str(checker), str(demo)])
 
 
 class RepoSmokeTests(unittest.TestCase):

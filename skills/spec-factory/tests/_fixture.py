@@ -17,7 +17,7 @@ TEMPLATES = SKILL_DIR / "templates"
 TEMPLATE_NAMES = ("intent.md", "spec.md", "tech.md", "tasks.md", "tests.md")
 
 _HTML_COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
-_ANGLE_TOKEN = re.compile(r"<[^<>\n]+?>")
+_ANGLE_TOKEN = re.compile(r"<[^<>]+?>", re.DOTALL)
 
 BUILDER_T1 = (
     "tools: Read, Grep, Glob, Bash, Write, Edit\n"

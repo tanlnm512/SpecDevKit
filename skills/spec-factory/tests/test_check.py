@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -80,11 +81,31 @@ class TestCheck(unittest.TestCase):
         tech_path.write_text(
             tech_path.read_text(encoding="utf-8")
             + "\nReturns `Promise<string>`; the panel sits in <details>,"
-            " <details open> or <template>, under <title>.\n",
+            " <details open> or <template>, under <title>. Markup like"
+            " <br/>, </div>, <p class=\"x\">, <h2> and"
+            " <a href=\"https://example.com\"> stays markup; autolinks"
+            " like <https://example.com/docs>, <mailto:user@example.com>"
+            " and <user@example.com> stay links; a bare <T> is"
+            " neither.\n",
             encoding="utf-8",
         )
         res = self._run_check("--contract-only")
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+
+    def test_mostly_unfilled_intent_fails_naming_first_survivor(self) -> None:
+        raw = (_fixture.TEMPLATES / "intent.md").read_text(encoding="utf-8")
+        # Fill only what the old gate could see, so the leftover tokens
+        # are exactly the shapes a working gate must report.
+        legacy = re.compile(r"(?<!\w)<[a-z][a-z -]{2,}>")
+        (self.fx.spec_dir / "intent.md").write_text(
+            legacy.sub("x", raw).replace("<version @ sha>",
+                                         "1.0 @ abcdef1234"),
+            encoding="utf-8",
+        )
+        res = self._run_check("--intent-only")
+        self.assertEqual(res.returncode, 1)
+        self.assertIn("a template placeholder survived in intent.md: "
+                      "<YYYY-MM-DD>", res.stdout)
 
     def test_empty_checks_header_fails_as_empty(self) -> None:
         spec_path = self.fx.spec_dir / "spec.md"

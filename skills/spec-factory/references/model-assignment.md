@@ -10,8 +10,7 @@ spawn time.
 
 ## Brief frontmatter grammar
 
-Every brief under `agents/` uses three independent keys validated by
-`tools/brief_grammar.py`:
+Every brief under `agents/` uses three independent keys:
 
 - `model: inherit | sonnet` — exact, case-sensitive allow-list. `inherit`
   means the session model (`standard`); `sonnet` means one step cheaper

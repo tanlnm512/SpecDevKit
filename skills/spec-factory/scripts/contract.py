@@ -3,9 +3,9 @@
 
 Every constant the engine and its docs share lives here as data, quoted
 from contracts/run.md (the file that arbitrates): the station line, the
-human gates, the loop caps, the header and surface vocabularies, the
-per-reviewer surface tuples and path-pattern tables, the roles table,
-and the station table itself. `--render station-table` regenerates the
+loop caps, the header and surface vocabularies, the per-reviewer
+surface tuples and path-pattern tables, the roles table, and the
+station table itself. `--render station-table` regenerates the
 markdown table between the sentinels — never hand-edit the generated
 block; edit this file and regenerate (the same idiom as
 skills/spec-design/scripts/contract.py, pinned by drift-check).
@@ -20,17 +20,6 @@ import sys
 
 # The line, in order — `next` walks it, `state` prints it.
 STATIONS = ("discover", "spec", "build", "review", "validate")
-
-# The gates a station can wait on — never auto-satisfied, by any script,
-# on any harness (run.md § Human gates). An AWAITING HUMAN reason
-# carries its gate in parens.
-HUMAN_GATES = {
-    "discover": "grill",
-    "spec": "confirm spec",
-    "build": "blocked task",
-    "review": "review <verdict>",
-    "validate": "commit",
-}
 
 # The review loop's cap — the /3 of the fix markers — and the wave's
 # parallel width.
@@ -95,12 +84,14 @@ WRITE_LOCK_WAIT_S = 120
 # its gate.
 GATE_COMMAND_TIMEOUT_S = 1800
 
-# The verdict vocabularies of the two judging stations.
+# The verdict vocabularies of the two judging stations — factory.py
+# binds and compares them as its verdict words, and digest_schema.py
+# builds the validator grammar's VERDICT kind from VALIDATE_VERDICTS.
 REVIEW_VERDICTS = ("incomplete", "clean", "rework", "stuck", "exhausted")
 VALIDATE_VERDICTS = ("APPROVE", "ESCALATE_HUMAN", "REWORK")
 
-# The digest roles (run.md § Digests) — the grammar names
-# digest_schema.py keys its GRAMMARS dict by.
+# The digest roles (run.md § Digests) — the grammar and role tables
+# digest_schema.py keys its GRAMMARS and REQUIRED_TOOLS dicts by.
 DIGEST_ROLES = (
     "researcher", "spec-writer", "test-writer", "builder", "reviewer",
     "validator",
