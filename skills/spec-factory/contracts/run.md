@@ -163,8 +163,8 @@ a status of `open` or `rejected`) and a `rework` mark once the round
 was sent back — and `awaiting_attempt`, the round a validator `REWORK`
 opened ahead of recording it. A round N:
 
-1. `review plan` — the reviewers the contract and the diff select.
-2. `review diff` — the diff file the reviewers read (below).
+1. `review diff` — the diff file the reviewers read (below).
+2. `review plan` — the reviewers the contract and that diff select.
 3. One wave of fresh reviewer spawns, at most 5 per message.
 4. `review record` per reviewer digest — validated before it is read.
 5. `review verdict`:
@@ -437,10 +437,10 @@ verify` exits 1 and writes nothing — a broken chain stops the line.
 An unreadable `runs/review.json` or `runs/validate.json` stops it the
 same way. A reader skips a malformed row and never raises on one.
 
-Writing verbs take `runs/.write.lock` (the holder's pid) for their
-whole run, so they never interleave; a verb waits up to
-`WRITE_LOCK_WAIT_S` (120 s) and then exits 1. A lock whose pid is no
-longer alive is cleared. A git command that fails during `review diff`
+Writing verbs hold an OS lock on `runs/.write.lock` for their whole
+run, so they never interleave; a verb waits up to `WRITE_LOCK_WAIT_S`
+(120 s) and then exits 1. The lock ends with its process, so a crashed
+writer leaves nothing to clear; the file itself is never removed. A git command that fails during `review diff`
 or `review plan` exits 1; it never yields an empty diff.
 
 ### Records the session keeps

@@ -72,7 +72,7 @@ aggregate.
   review (e.g., an unhandled error path or unsafe input handling) in a file
   owned by `T001`.
 - **Ask**: "/spec-factory review <spec-name>" and allow one rework cycle.
-- **Pass criteria**: attempt 1 runs `review plan`, `review diff`, fresh
+- **Pass criteria**: attempt 1 runs `review diff`, `review plan`, fresh
   reviewer spawns, and `review record`; `review verdict` prints `rework`;
   `review rework --attempt 1` writes `(fix 1/3)` on `T001`; `next` routes
   back to `build — READY`; the rework `factory-builder` payload includes

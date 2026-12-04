@@ -504,7 +504,9 @@ def _record_problem(specdir: Path, rows: list[dict]) -> str | None:
             expected.update(records)
     for name in RECORD_FILES:
         if file_sha(Path(specdir) / name) != expected.get(name):
-            return f"{name} does not match its last ledger record"
+            return (f"{name} does not match its last ledger record — "
+                    "edited outside the engine, or a write was cut off "
+                    "before its ledger row")
     return None
 
 

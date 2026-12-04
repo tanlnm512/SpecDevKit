@@ -674,32 +674,41 @@ class TestFactory(unittest.TestCase):
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
         return fx, spec
 
-    def test_writes_wait_for_the_write_lock_and_clear_a_stale_one(self) -> None:
+    @unittest.skipUnless(os.name == "posix", "holds the lock with flock")
+    def test_writes_wait_for_a_held_write_lock_only(self) -> None:
+        import fcntl
         fx, spec = self._locked()
         lock = fx.spec_dir / "runs" / ".write.lock"
-        lock.write_text(str(os.getpid()), encoding="utf-8")
-        proc = subprocess.Popen(
-            [sys.executable, str(_fixture.SCRIPTS / "factory.py"),
-             "wave", "claim", spec, "--task", "T001"],
-            cwd=str(fx.root), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-            text=True)
-        time.sleep(2)
-        self.assertIsNone(proc.poll(), "claim ran while the lock was held")
-        lock.unlink()
-        _out, err = proc.communicate(timeout=30)
-        self.assertEqual(proc.returncode, 0, err)
-
         dead = subprocess.run([sys.executable, "-c",
                                "import os; print(os.getpid())"],
                               capture_output=True, text=True, check=True)
-        lock.write_text(dead.stdout.strip(), encoding="utf-8")
-        res = _fixture.run(
-            ["wave", "done", spec, "--task", "T001", "--digest",
-             str(_fixture.digest_file(_fixture.BUILDER_T1))],
-            fx.root,
-        )
-        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
-        self.assertFalse(lock.exists())
+        dead_pid = dead.stdout.strip()
+
+        # A held lock blocks writers even when its file names a dead pid.
+        with open(lock, "w", encoding="utf-8") as held:
+            held.write(dead_pid)
+            held.flush()
+            fcntl.flock(held, fcntl.LOCK_EX)
+            proc = subprocess.Popen(
+                [sys.executable, str(_fixture.SCRIPTS / "factory.py"),
+                 "wave", "claim", spec, "--task", "T001"],
+                cwd=str(fx.root), stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE, text=True)
+            time.sleep(2)
+            self.assertIsNone(proc.poll(), "claim ran while the lock was held")
+        _out, err = proc.communicate(timeout=30)
+        self.assertEqual(proc.returncode, 0, err)
+
+        # A file left behind by a dead or half-started writer blocks nothing.
+        digest = str(_fixture.digest_file(_fixture.BUILDER_T1))
+        for leftover, verb in (
+                (dead_pid, ["wave", "done", spec, "--task", "T001",
+                            "--digest", digest]),
+                ("", ["wave", "claim", spec, "--task", "T002"])):
+            with self.subTest(leftover=leftover):
+                lock.write_text(leftover, encoding="utf-8")
+                res = _fixture.run(verb, fx.root)
+                self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
 
     def test_records_edited_outside_the_engine_stop_the_line(self) -> None:
         fx, spec = self._locked()

@@ -87,46 +87,54 @@ def _atomic_write(path: Path, text: str, newline: str | None = None) -> None:
         raise
 
 
-def _pid_alive(pid: int) -> bool:
-    # Signal 0 probes a pid on POSIX only; elsewhere os.kill terminates.
-    if os.name != "posix":
-        return True
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except OSError:
-        return True
-    return True
+if os.name == "nt":
+    import msvcrt
+
+    def _try_lock(fd: int) -> None:
+        msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+
+    def _unlock(fd: int) -> None:
+        msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+else:
+    import fcntl
+
+    def _try_lock(fd: int) -> None:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+    def _unlock(fd: int) -> None:
+        fcntl.flock(fd, fcntl.LOCK_UN)
 
 
-def _acquire_write_lock(specdir: Path) -> Path:
+def _acquire_write_lock(specdir: Path) -> int:
     """One writing verb per spec at a time: every write reads, then
-    rewrites, the ledger and the records."""
-    lock = specdir / "runs" / contract.WRITE_LOCK_NAME
-    lock.parent.mkdir(parents=True, exist_ok=True)
+    rewrites, the ledger and the records. The OS lock dies with its
+    process, so a crashed writer never leaves a lock behind; the file
+    itself is never removed, since a fresh inode would admit a second
+    holder."""
+    path = specdir / "runs" / contract.WRITE_LOCK_NAME
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(str(path), os.O_RDWR | os.O_CREAT, 0o644)
     deadline = time.monotonic() + contract.WRITE_LOCK_WAIT_S
     while True:
         try:
-            fd = os.open(str(lock), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-        except FileExistsError:
-            try:
-                holder = int(lock.read_text(encoding="utf-8").strip())
-            except (OSError, ValueError):
-                holder = None
-            if holder is not None and not _pid_alive(holder):
-                lock.unlink(missing_ok=True)
+            _try_lock(fd)
+        except OSError:
+            if time.monotonic() < deadline:
+                time.sleep(0.2)
                 continue
-            if time.monotonic() >= deadline:
-                raise FactoryError(
-                    f"refused: another factory.py write holds "
-                    f"runs/{contract.WRITE_LOCK_NAME} (pid {holder}) — "
-                    "delete it only if no factory.py run is active")
-            time.sleep(0.2)
-            continue
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            fh.write(str(os.getpid()))
-        return lock
+            os.close(fd)
+            raise FactoryError(
+                f"refused: another factory.py write still holds "
+                f"runs/{contract.WRITE_LOCK_NAME} after "
+                f"{contract.WRITE_LOCK_WAIT_S}s")
+        return fd
+
+
+def _release_write_lock(fd: int) -> None:
+    try:
+        _unlock(fd)
+    finally:
+        os.close(fd)
 
 
 def _verify_ledger_or_stop(specdir: Path) -> bool:
@@ -319,8 +327,9 @@ def _review_data_raw(specdir: Path) -> dict:
         data = None
     if isinstance(data, dict) and isinstance(data.get("attempts"), list):
         return data
-    raise FactoryError("runs/review.json is unreadable — restore it from "
-                       "the ledger's last review record before going on")
+    raise FactoryError("runs/review.json is unreadable — the ledger keeps "
+                       "only its sha256, so the file must be repaired by "
+                       "hand before the line can go on")
 
 
 def _open_blocks_in(attempt_obj: dict) -> list[dict]:
@@ -1616,7 +1625,7 @@ def main(argv: list[str] | None = None) -> int:
         return exc.code
     finally:
         if lock is not None:
-            lock.unlink(missing_ok=True)
+            _release_write_lock(lock)
 
 
 if __name__ == "__main__":

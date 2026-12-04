@@ -18,14 +18,7 @@ signature or exhausted attempt cap. `contracts/run.md` arbitrates.
 1. Determine the attempt number `N` (1 on the first review pass; increments
    by 1 after each rework cycle, capped at `MAX_ATTEMPTS` = 3 unless the
    user explicitly authorized `--override`).
-2. Select the review panel:
-   `scripts/factory.py review plan <spec> --explain`
-   - Always ordered `code`, `security`, `ux`, `ui`; never empty (`code`
-     always runs).
-   - `Risk: high` selects all four with reason `risk: high`; otherwise
-     surfaces and diff paths select `security`, `ux`, and `ui` (`.md` paths
-     select nothing).
-3. Generate the review diff:
+2. Generate the review diff:
    `scripts/factory.py review diff <spec>` (optionally `--base <rev>`,
    defaulting to the commit in `contract.lock.json`).
    - Writes `runs/review/diff.patch` (working-tree diff plus untracked
@@ -37,6 +30,14 @@ signature or exhausted attempt cap. `contracts/run.md` arbitrates.
    - If git is unavailable or the base does not resolve (`SKIPPED`), note
      this explicitly in each reviewer ask so reviewers read the files named
      by tasks' `Touches:` lines directly.
+3. Select the review panel — after the diff, so the plan reads this
+   round's changed paths, the same ones the verdict checks against:
+   `scripts/factory.py review plan <spec> --explain`
+   - Always ordered `code`, `security`, `ux`, `ui`; never empty (`code`
+     always runs).
+   - `Risk: high` selects all four with reason `risk: high`; otherwise
+     surfaces and diff paths select `security`, `ux`, and `ui` (`.md` paths
+     select nothing).
 4. Build one fresh payload per selected reviewer:
    `scripts/factory.py payload <spec> --role <reviewer-role> --attempt N`
    where `<reviewer-role>` is the matching role from
@@ -125,8 +126,8 @@ and rubric byte-verbatim if subagents cannot read files).
 ## Engine verbs (in order)
 
 1. `scripts/factory.py next <spec>`
-2. `scripts/factory.py review plan <spec> --explain`
-3. `scripts/factory.py review diff <spec>`
+2. `scripts/factory.py review diff <spec>`
+3. `scripts/factory.py review plan <spec> --explain`
 4. `scripts/factory.py payload <spec> --role <reviewer-role> --attempt N` (per selected lens)
 5. `scripts/factory.py review record <spec> --attempt N --reviewer <lens> --digest <file>` (per selected lens)
 6. `scripts/factory.py review verdict <spec>`
