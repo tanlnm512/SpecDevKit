@@ -4,7 +4,7 @@ Run via tools/tests/run.sh (needs Python >= 3.10).
 Same philosophy as test_omp_defs.py: the generator derives everything
 by parsing each source role's own Claude-style frontmatter — no
 per-role table to test in isolation — so these exercise it against
-every skill's real shipped agents/*.md (all 16 distinct archetype
+every skill's real shipped agents/*.md (all 25 distinct archetype
 briefs, staged into one skill dir), plus a synthetic scratch skill
 for staging and no-deletion behavior sync.sh can't safely practice on
 the live shared roots.
@@ -33,6 +33,11 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 REVIEW_JUDGE_BRIEFS = ("spec-review-confirmer.md", "spec-review-verifier.md")
 REVIEW_LENS_BRIEFS = ("spec-review-scout.md", "spec-review-correctness.md",
                       "spec-review-security.md", "spec-review-quality.md")
+FACTORY_READER_BRIEFS = ("factory-reviewer-code.md",
+                         "factory-reviewer-security.md",
+                         "factory-reviewer-ux.md",
+                         "factory-reviewer-ui.md",
+                         "factory-validator.md")
 READER_BASH = {
     "auditor.md": "deny",
     "panelist.md": "deny",
@@ -41,6 +46,7 @@ READER_BASH = {
     **dict.fromkeys(REVIEW_LENS_BRIEFS, "deny"),
     "spec-review-confirmer.md": "deny",
     "spec-review-verifier.md": "deny",
+    **dict.fromkeys(FACTORY_READER_BRIEFS, "deny"),
 }
 READONLY_ROLES = tuple(n for n, bash in READER_BASH.items() if bash == "deny")
 SHELL_READER_ROLES = tuple(n for n, bash in READER_BASH.items() if bash == "allow")
@@ -54,7 +60,7 @@ def staged_archetypes() -> Path:
     agents = root / "agents"
     agents.mkdir()
     for skill in ("spec-discover", "spec-define", "spec-design", "spec-build",
-                  "spec-review", "spec-ship", "spec-release"):
+                  "spec-review", "spec-ship", "spec-release", "spec-factory"):
         for f in (REPO_ROOT / "skills" / skill / "agents").glob("*.md"):
             shutil.copyfile(f, agents / f.name)
     return root
@@ -196,18 +202,24 @@ class OpencodeDefsTests(unittest.TestCase):
     def test_researcher_gets_web_permissions(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = self.gen(Path(tmp))
-            researcher = (out / "analyst.md").read_text()
-            fm = FM.match(researcher).group(1)
-            self.assertIn("  websearch: allow", fm)
-            self.assertIn("  webfetch: allow", fm)
-            self.assertIn("  edit: allow", fm)  # writes research.md
+            for name in ("analyst.md", "factory-spec-writer.md"):
+                fm = FM.match((out / name).read_text()).group(1)
+                self.assertIn("  websearch: allow", fm, name)
+                self.assertIn("  webfetch: allow", fm, name)
+                self.assertIn("  edit: allow", fm, name)
+            factory_res = FM.match(
+                (out / "factory-researcher.md").read_text()).group(1)
+            self.assertIn("  websearch: allow", factory_res)
+            self.assertIn("  webfetch: allow", factory_res)
+            self.assertIn("  edit: deny", factory_res)
+            self.assertIn("  bash: deny", factory_res)
 
     def test_no_model_line_whatever_the_step(self):
         # opencode wants provider-qualified ids the briefs don't carry:
         # no step renders a model line, and neither grammar line is a key
         with tempfile.TemporaryDirectory() as tmp:
             out = self.gen(Path(tmp))
-            self.assertEqual(len(source_roles()), 16)
+            self.assertEqual(len(source_roles()), 25)
             for src in source_roles():
                 fm = FM.match((out / src.name).read_text()).group(1)
                 self.assertNotIn("model:", fm, src.name)
@@ -229,7 +241,9 @@ class OpencodeDefsTests(unittest.TestCase):
                 f"notice opencode def {name}: `model-step: step-up` omitted "
                 "— not expressible in an opencode def; it rides the spawn "
                 "call"
-                for name in ("auditor.md", "release-manager.md",
+                for name in ("auditor.md", "factory-reviewer-code.md",
+                             "factory-reviewer-security.md",
+                             "factory-validator.md", "release-manager.md",
                              "spec-review-correctness.md",
                              "spec-review-security.md")])
         _, stdout = render_brief("opencode", STEP_UP)
@@ -270,16 +284,17 @@ class DroidDefsTests(unittest.TestCase):
     def test_tool_ids_map_to_factory_names(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = self.gen(Path(tmp))
-            imp = (out / "developer.md").read_text()
-            for tid in ("Read", "Execute", "Create", "Edit"):
-                self.assertIn(f'"{tid}"', imp)
-            self.assertNotIn('"Bash"', imp)
-            self.assertNotIn('"Write"', imp)
+            for name in ("developer.md", "factory-builder.md"):
+                imp = (out / name).read_text()
+                for tid in ("Read", "Execute", "Create", "Edit"):
+                    self.assertIn(f'"{tid}"', imp, name)
+                self.assertNotIn('"Bash"', imp, name)
+                self.assertNotIn('"Write"', imp, name)
 
     def test_names_valid_and_model_inherits(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = self.gen(Path(tmp))
-            self.assertEqual(len(source_roles()), 16)
+            self.assertEqual(len(source_roles()), 25)
             for src in source_roles():
                 p = out / src.name
                 fm = FM.match(p.read_text()).group(1)
@@ -385,10 +400,10 @@ class KiloDefsTests(unittest.TestCase):
     def test_qa_keeps_skill_allow(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = self.gen(Path(tmp))
-            qa = (out / "tester.md").read_text()
-            fm = FM.match(qa).group(1)
-            self.assertIn("  skill: allow", fm)
-            self.assertIn("  edit: allow", fm)  # writes test.md
+            for name in ("tester.md", "factory-test-writer.md"):
+                fm = FM.match((out / name).read_text()).group(1)
+                self.assertIn("  skill: allow", fm, name)
+                self.assertIn("  edit: allow", fm, name)  # writes test(s).md
 
     def test_grammar_keys_are_never_forwarded(self):
         # Kilo passes a key it does not know on to the provider: the def

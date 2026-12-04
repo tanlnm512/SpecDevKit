@@ -4,7 +4,7 @@ generator. Run via tools/tests/run.sh (needs Python >= 3.10).
 omp-defs.py derives everything (tools/model/thinking-level) by parsing
 each source role's own Claude-style frontmatter directly — there is no
 per-role table in the tool to test in isolation, so these tests exercise
-it against every skill's real shipped agents/*.md (all 16 distinct
+it against every skill's real shipped agents/*.md (all 25 distinct
 archetype briefs, staged into one skill dir), the same files
 tools/sync.sh feeds it. The generator has no skill-specific branch;
 test_second_skill_needs_no_new_code proves that on a synthetic skill.
@@ -36,7 +36,7 @@ def staged_archetypes() -> Path:
     agents = root / "agents"
     agents.mkdir()
     for skill in ("spec-discover", "spec-define", "spec-design", "spec-build",
-                  "spec-review", "spec-ship", "spec-release"):
+                  "spec-review", "spec-ship", "spec-release", "spec-factory"):
         for f in (REPO_ROOT / "skills" / skill / "agents").glob("*.md"):
             shutil.copyfile(f, agents / f.name)
     return root
@@ -132,25 +132,31 @@ class ModelTierTests(unittest.TestCase):
         """Economy roles carry `model: sonnet`; step-up roles carry
         `model-step: step-up` beside `model: inherit`; every other
         shipped role inherits standard (spec-design D-100)."""
-        self.assertEqual(len(_ROLE_FIELDS), 16)
+        self.assertEqual(len(_ROLE_FIELDS), 25)
         tiered = {n for n, f in _ROLE_FIELDS.items()
                   if f.get("model") and f["model"] != "inherit"}
-        self.assertEqual(tiered, {"spec-review-scout"})
+        self.assertEqual(tiered, {"spec-review-scout", "factory-researcher"})
         stepped = {n for n, f in _ROLE_FIELDS.items()
                    if f.get("model-step") == "step-up"}
         self.assertEqual(stepped, {
             "spec-auditor", "spec-review-correctness",
-            "spec-review-security", "spec-release-manager"})
+            "spec-review-security", "spec-release-manager",
+            "factory-reviewer-code", "factory-reviewer-security",
+            "factory-validator"})
 
     def test_model_alias_is_quoted(self):
         """`@`-prefixed values are not valid unquoted YAML plain scalars
         (`@` is a reserved indicator) — an unquoted line is a parse
         hazard, not just a style nit."""
-        scout_model = next(l for l in fm_lines("spec-review-scout")
-                           if l.startswith("model:"))
-        self.assertEqual(scout_model, 'model: "@smol"')
+        for name in ("spec-review-scout", "factory-researcher"):
+            with self.subTest(role=name):
+                model_line = next(l for l in fm_lines(name)
+                                  if l.startswith("model:"))
+                self.assertEqual(model_line, 'model: "@smol"')
         for name in ("auditor", "spec-review-correctness",
-                     "spec-review-security", "release-manager"):
+                     "spec-review-security", "release-manager",
+                     "factory-reviewer-code", "factory-reviewer-security",
+                     "factory-validator"):
             with self.subTest(role=name):
                 model_line = next(l for l in fm_lines(name)
                                   if l.startswith("model:"))
@@ -164,7 +170,10 @@ class ModelTierTests(unittest.TestCase):
         for name in ("analyst", "developer", "architect", "tester",
                      "panelist", "researcher", "integrator",
                      "spec-review-quality", "spec-review-fixer",
-                     "spec-review-confirmer", "spec-review-verifier"):
+                     "spec-review-confirmer", "spec-review-verifier",
+                     "factory-spec-writer", "factory-test-writer",
+                     "factory-builder", "factory-reviewer-ux",
+                     "factory-reviewer-ui"):
             with self.subTest(role=name):
                 self.assertFalse(
                     any(l.startswith("model:") for l in fm_lines(name)), name)
@@ -175,6 +184,7 @@ class ModelTierTests(unittest.TestCase):
         expected_effort = {
             "researcher": "medium",
             "spec-review-scout": "medium",
+            "factory-researcher": "medium",
         }
         for path in sorted((SKILL / "agents").glob("*.md")):
             stem = path.stem
@@ -386,6 +396,15 @@ class ToolMappingTests(unittest.TestCase):
             "developer": "read, grep, glob, bash, write, edit",
             "auditor": "read, grep, glob",
             "researcher": "read, grep, glob, web_search",
+            "factory-researcher": "read, grep, glob, web_search",
+            "factory-spec-writer": "read, grep, glob, bash, write, edit, web_search",
+            "factory-test-writer": "read, grep, glob, bash, write, edit",
+            "factory-builder": "read, grep, glob, bash, write, edit",
+            "factory-reviewer-code": "read, grep, glob",
+            "factory-reviewer-security": "read, grep, glob",
+            "factory-reviewer-ux": "read, grep, glob",
+            "factory-reviewer-ui": "read, grep, glob",
+            "factory-validator": "read, grep, glob",
         }
         for name, want in expected.items():
             tools_line = next(l for l in fm_lines(name) if l.startswith("tools:"))

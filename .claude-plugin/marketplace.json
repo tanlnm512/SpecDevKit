@@ -54,6 +54,17 @@
       "homepage": "https://github.com/tanlnm512/SpecDevKit/tree/main/skills/spec-discover"
     },
     {
+      "name": "spec-factory",
+      "description": "Run a feature, bugfix, or refactor from raw idea to one verified local commit through five doc-state stations: discover, spec, build, review, and validate.",
+      "author": {
+        "name": "Stanley",
+        "email": "minhtan512@gmail.com"
+      },
+      "source": "./skills/spec-factory",
+      "license": "MIT",
+      "homepage": "https://github.com/tanlnm512/SpecDevKit/tree/main/skills/spec-factory"
+    },
+    {
       "name": "spec-release",
       "description": "Cuts a release from work that is already merged and delivered \u2014 collects what landed, proposes the SemVer bump, writes the changelog and release notes, then tags and publishes on the user's yes.",
       "author": {

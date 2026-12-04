@@ -52,6 +52,7 @@ EXECUTE_SKILL = "skills/spec-build"
 ALL_COMMANDS = (
     "spec-discover", "spec-review", "spec-build",
     "spec-define", "spec-design", "spec-ship", "spec-release",
+    "spec-factory",
 )
 SYNC_CORPUS = (
     "tools/sync.sh",
@@ -108,6 +109,11 @@ SYNC_CORPUS = (
     "skills/spec-release/commands/spec-release.md",
     "skills/spec-release/agents/release-manager.md",
     "agents/release-manager.md",
+    "skills/spec-factory/SKILL.md",
+    "skills/spec-factory/VERSION",
+    "skills/spec-factory/commands/spec-factory.md",
+    "skills/spec-factory/agents/factory-builder.md",
+    "agents/factory-builder.md",
     "skills/spec-design/scripts/check.py",
     "skills/spec-design/scripts/contract.py",
     "skills/spec-design/scripts/freeze.py",
@@ -226,7 +232,7 @@ class SyncShTests(SyncShBase):
         self.assertFalse((claude / ".claude-plugin").exists())
 
     def test_fresh_install_lands_exactly_the_command_set(self):
-        # seven commands, nothing more, nothing less.
+        # eight commands, nothing more, nothing less.
         r0 = self.run_sync()
         self.assertEqual(r0.returncode, 0, r0.stdout + r0.stderr)
         for root in (".agents", ".claude", ".zcode"):
@@ -242,7 +248,7 @@ class SyncShTests(SyncShBase):
         skill exactly once — a bijection — and every command root
         installs exactly that set."""
         shipped = sorted((self.repo / "skills").glob("*/commands/*.md"))
-        self.assertEqual(len(shipped), 7, [str(p) for p in shipped])
+        self.assertEqual(len(shipped), 8, [str(p) for p in shipped])
         owners = []
         for p in shipped:
             for line in p.read_text(encoding="utf-8").splitlines():
@@ -254,7 +260,7 @@ class SyncShTests(SyncShBase):
         skills = sorted(
             q.name for q in (self.repo / "skills").iterdir()
             if (q / "SKILL.md").is_file())
-        self.assertEqual(len(skills), 7, skills)
+        self.assertEqual(len(skills), 8, skills)
         self.assertEqual(sorted(owners), skills,
                          "command→skill ownership is not one-to-one")
         r0 = self.run_sync()
@@ -712,7 +718,7 @@ class KiloCommandsTests(SyncShBase):
         # and the skill trees land in Kilo's native skills root
         for skill in ("spec-discover", "spec-review",
                       "spec-define", "spec-design", "spec-build",
-                      "spec-ship", "spec-release"):
+                      "spec-ship", "spec-release", "spec-factory"):
             self.assertTrue(
                 (self.home / ".config" / "kilo" / "skills" / skill
                  / "SKILL.md").is_file(), skill)

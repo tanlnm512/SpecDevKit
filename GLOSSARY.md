@@ -138,6 +138,18 @@ on any conflict the canonical file wins.
 | probe | one thin per-phase call by which any caller fetches JSON from the oracle (scope, gate, shard, ask, report) | D-014 |
 | dialect twin | (retired, D-035) the per-harness workflow scripts deleted with the one-engine move — history only; the shared oracle is the one executable form | `skills/spec-review/decisions/016` |
 
+### Factory (spec-factory)
+
+| Term | Means | Canonical home |
+|------|-------|----------------|
+| station | one of spec-factory's five sequential doc-state phases (`discover` → `spec` → `build` → `review` → `validate`), each derived from disk as `done`, `READY`, `blocked(<why>)`, or `AWAITING HUMAN (<gate>)`; `scripts/factory.py next <spec>` names the first station that is not `done` | `skills/spec-factory/contracts/run.md` |
+| Spec Contract | the approved, fingerprinted contract files under `specs/<name>/` (`spec.md`, plus `tech.md`, `tasks.md`, `tests.md`, and optional `ux.md` at `Tier: full`; `spec.md` alone with inline `## Tasks` / optional `## Tests` at `Tier: tiny`), locked in `contract.lock.json` on approval | `skills/spec-factory/contracts/run.md` |
+| status holder (spec-factory) | the one file carrying task status and `**Delivered**:` (`tasks.md` at `Tier: full`, `spec.md` at `Tier: tiny`); the fingerprint reads it with engine markers, ticks, `**Status**:`, and `**Delivered**:` stripped | `skills/spec-factory/contracts/run.md` |
+| settled | a spec-factory task that is `[x]`, struck (`~~ … ~~`), or `(implemented)` with no open fix round (`(fix n/3)` without a matching `(fixed n/3)`) and neither `(in-progress)` nor `(blocked)`; `build` is `done` when every task is settled | `skills/spec-factory/contracts/run.md` |
+| rework | the review verdict (and validator `REWORK` edge) when an open `BLOCK` remains below `MAX_ATTEMPTS` (3): `review rework --attempt N` writes `(fix N/3)` on owning tasks, marks the round `rework`, voids any validator verdict, and routes the line back to `build` | `skills/spec-factory/contracts/run.md` |
+| signature (spec-factory) | `sha256(path + ":" + rule)[:16]` on a review finding — line-independent so moving code lines cannot defeat the circuit breaker; an open `BLOCK` signature recurring from round N−1 produces verdict `stuck` | `skills/spec-factory/contracts/run.md` |
+| human gate (spec-factory) | a line stop no script or session may auto-satisfy: every discover grill round, spec confirm (`Status: approved` + `lock`), validate commit (`[x]`, `Status: done`, one local commit, `Delivered:`), and escalations (`blocked`, stranded `in-progress`, `review stuck`/`exhausted`, `ESCALATE_HUMAN`, contract drift, unruled `SKIPPED` gate) | `skills/spec-factory/contracts/run.md` |
+
 ### Kit plumbing
 
 | Term | Means | Canonical home |
@@ -153,8 +165,8 @@ on any conflict the canonical file wins.
 | approval guard | `spec-kit-guard.py` — the generated PreToolUse hook that denies writes to `specs/**/approvals/**`, `specs/.approvers` and the machine `approver list`, any shell call that runs `freeze.py --approve`, a bare `Status: approved` flip, and (where the harness names the caller) the tester's read of the implementation docs by Read, Grep, Glob or a shell command naming them; installed, recommended, never registered. A tripwire: the typed confirmation and the signature are the boundary | `tools/hooks.py`; spec-design D-072, D-073, D-084, D-085 |
 | hook registration | the owner's own paste of a guard's `REGISTER.md` into a harness settings file — the kit generates the text and never writes that file | `tools/hooks.py`; spec-design D-072 |
 | telemetry | the local append-only run record (`scripts/telemetry.py` → `~/.spec-dev-kit/telemetry/*.jsonl`) — evidence for self-improvement, never status, never contents | `skills/*/scripts/telemetry.py` |
-| skill command | one `/spec-*` command per skill, named for it — `/spec-discover`, `/spec-define`, `/spec-design`, `/spec-build`, `/spec-review`, `/spec-ship`, `/spec-release`; spec-build's implement/test/audit/ship ride its router as verbs (D-033) | D-029, spec-build D-033, spec-design D-048, D-054 |
-| skill name / agent name | skills are named after SDLC phases (discover → define → design → build → review → ship → release); agents are named after job roles, every one under the kit's `spec-` prefix (analyst, architect, tester, developer, auditor, panelist, integrator, release-manager as `spec-<role>`; spec-review's scout, correctness, security, quality, fixer, confirmer, verifier as `spec-review-<role>`) | spec-design D-054; spec-review D-026, D-027 |
+| skill command | one `/spec-*` command per skill, named for it — `/spec-discover`, `/spec-define`, `/spec-design`, `/spec-build`, `/spec-review`, `/spec-ship`, `/spec-release`, `/spec-factory`; spec-build's implement/test/audit/ship ride its router as verbs (D-033) | D-029, spec-build D-033, spec-design D-048, D-054 |
+| skill name / agent name | skills are named after SDLC phases (discover → define → design → build → review → ship → release, plus the end-to-end `spec-factory`); agents are named after job roles, under the kit's `spec-` prefix (analyst, architect, tester, developer, auditor, panelist, integrator, release-manager as `spec-<role>`; spec-review's scout, correctness, security, quality, fixer, confirmer, verifier as `spec-review-<role>`) or `factory-` for spec-factory's nine roles (`factory-<role>`) | spec-design D-054; spec-review D-026, D-027; `skills/spec-factory/contracts/run.md` |
 | lifecycle commands | the skill commands that carry a spec from idea to release, in order: `/spec-define` → `/spec-design` → `/spec-build`, then the outward phases `/spec-ship` → `/spec-release`; `/spec-discover` is the optional step before them and `/spec-review` stands outside the lifecycle | `README.md` Usage |
 
 ## Terms to avoid
@@ -170,7 +182,7 @@ on any conflict the canonical file wins.
   (released), `spec-intake`, `spec-author` (never released),
   `/spec-idea`, `/spec-gen` (spec-design D-048, D-054): the skills are
   `spec-discover`, `spec-define`, `spec-design`, `spec-build`,
-  `spec-review`, `spec-ship`, and `spec-release`, and each command is its skill's name.
+  `spec-review`, `spec-ship`, `spec-release`, and `spec-factory`, and each command is its skill's name.
 - **Retired agent names** — `spec-scout`, `spec-designer`, `spec-qa`,
   `spec-reviewer`, `spec-builder`, `brainstorm-panelist`,
   `code-review-scout`, `code-review-correctness`,

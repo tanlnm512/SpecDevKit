@@ -41,6 +41,14 @@ DESCRIPTION_CUES = {
          "any ask where the direction is undecided"),
         ("a settled direction that needs its requirements pinned down",
          '("clarify this idea", "/spec-define <name>" — that is spec-define)')),
+    "spec-factory": (
+        ("five doc-state stations: discover, spec, build, review, and validate",
+         "run the factory", "/spec-factory <name>",
+         "take this idea through spec-factory",
+         "build this spec end to end"),
+        ("reviewing a diff or PR with no spec (use /spec-review)",
+         "pushing or opening a PR outward (use /spec-ship)",
+         "tagging and cutting a release (use /spec-release)")),
     "spec-release": (
         ('"cut a release"', '"bump the version"',
          '"write the release notes / changelog"', '"tag v1.4.0"',

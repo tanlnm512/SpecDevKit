@@ -36,3 +36,16 @@ told about.
   `skipped` item burns no round — the next verifier rules on your
   reason — and an `outOfScope` item burns none either: it waits on the
   user's widening call, not on a round.
+
+## spec-factory builder
+
+- **Fix rounds: one per review attempt, at most 3 per spec** (the
+  engine's `MAX_ATTEMPTS`; more only when the user lifts the cap). A
+  round reaches you as a fresh spawn
+  carrying the open findings verbatim: implement what a finding names,
+  never work around it, and report a finding you believe wrong as
+  `deviation: spec-defect:<why>` rather than bending.
+- **Self-check reruns: 2.** When an acceptance command you ran is red,
+  you may fix and re-run it up to 2 times in-session before reporting;
+  after that, report the red command as it stands — never hide it,
+  never widen the run past the count.

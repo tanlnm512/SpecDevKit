@@ -72,7 +72,7 @@ class RealCorpusTests(unittest.TestCase):
         self.cases = evals.load_cases()
 
     def test_discovers_every_conversational_case(self):
-        self.assertEqual(len(self.cases), 34)
+        self.assertEqual(len(self.cases), 40)
         self.assertTrue(all(c.conversational for c in self.cases))
         selectors = {c.selector for c in self.cases}
         self.assertIn("spec-review/e2", selectors)
@@ -84,6 +84,8 @@ class RealCorpusTests(unittest.TestCase):
         self.assertIn("spec-design/e8", selectors)
         self.assertIn("spec-build/e4", selectors)
         self.assertIn("spec-build/e6", selectors)
+        self.assertIn("spec-factory/f1", selectors)
+        self.assertIn("spec-factory/f6", selectors)
 
     def test_criteria_enumerate_from_pass_bullets(self):
         by_sel = {c.selector: c for c in self.cases}

@@ -265,7 +265,7 @@ def skill_dogfood(skill):
         # spot: an unmapped skill must be named, not silently zeroed.
         known = skill in ("spec-discover", "spec-design",
                           "spec-review", "spec-define", "spec-build",
-                          "spec-ship", "spec-release")
+                          "spec-ship", "spec-release", "spec-factory")
         return {"earned": 0, "max": 7, "detail": (
             f"NO DOGFOOD MAPPING for skill '{skill}' — add one to "
             "skill_dogfood_targets or document why none applies"
